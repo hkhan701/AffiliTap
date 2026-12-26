@@ -37,9 +37,11 @@ export default function SidePanel() {
     const handleClosePopup = () => setIsPopupOpen(false);
 
     const fetchTemplates = async () => {
-        const storedTemplates = await browserStorage.get('templates');
+        const storedTemplates = await browserStorage.get<Template[] | string>('templates');
         if (storedTemplates) {
-            const templatesData = JSON.parse(storedTemplates);
+            const templatesData: Template[] = typeof storedTemplates === 'string'
+                ? JSON.parse(storedTemplates)
+                : storedTemplates;
             // Ensure all templates have a linkType (default to 'amazon' for backward compatibility)
             const updatedTemplates = templatesData.map(template => ({
                 ...template,
@@ -48,7 +50,7 @@ export default function SidePanel() {
             setTemplates(updatedTemplates);
 
             // Save the updated templates back to storage
-            await browserStorage.set('templates', JSON.stringify(updatedTemplates));
+            await browserStorage.set('templates', updatedTemplates);
 
             const defaultTemplate = updatedTemplates.find(t => t.isDefault) || updatedTemplates[0];
             if (defaultTemplate) {

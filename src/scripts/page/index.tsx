@@ -97,7 +97,7 @@ export default function Page() {
     }
 
     try {
-      browserStorage.set('templates', JSON.stringify(updatedTemplates))
+      browserStorage.set('templates', updatedTemplates)
       setTemplates(updatedTemplates)
       setActiveTemplateId(updatedTemplates[0].id)
     } catch {
@@ -112,7 +112,7 @@ export default function Page() {
     )
 
     try {
-      browserStorage.set('templates', JSON.stringify(updatedTemplates))
+      browserStorage.set('templates', updatedTemplates)
       setTemplates(updatedTemplates as Template[])
       setPopupMessage("Template saved successfully")
       setPopupType('success')
@@ -134,9 +134,11 @@ export default function Page() {
   }
 
   const fetchTemplates = async () => {
-    const storedTemplates = await browserStorage.get('templates')
+    const storedTemplates = await browserStorage.get<Template[] | string>('templates')
     if (storedTemplates) {
-      const templatesData = JSON.parse(storedTemplates)
+      const templatesData: Template[] = typeof storedTemplates === 'string'
+        ? JSON.parse(storedTemplates)
+        : storedTemplates
       // Ensure all templates have a linkType (default to 'amazon' for backward compatibility)
       const updatedTemplates = templatesData.map(template => ({
         ...template,
@@ -145,7 +147,7 @@ export default function Page() {
       setTemplates(updatedTemplates)
 
       // Save the updated templates back to storage
-      await browserStorage.set('templates', JSON.stringify(updatedTemplates));
+      await browserStorage.set('templates', updatedTemplates);
 
       const defaultTemplate = updatedTemplates.find(t => t?.isDefault) || updatedTemplates[0]
       if (defaultTemplate) {
@@ -161,7 +163,7 @@ export default function Page() {
     }))
 
     try {
-      browserStorage.set('templates', JSON.stringify(updatedTemplates))
+      browserStorage.set('templates', updatedTemplates)
       setTemplates(updatedTemplates)
       setPopupMessage("Default template updated successfully")
       setPopupType('success')
@@ -334,7 +336,7 @@ export default function Page() {
                       type="text"
                       value={newTemplateName}
                       onChange={(e) => setNewTemplateName(e.target.value)}
-                      onKeyPress={(e) => e.key === 'Enter' && handleAddTemplate()}
+                      onKeyDown={(e) => e.key === 'Enter' && handleAddTemplate()}
                       placeholder="Enter new template name..."
                       className="w-full pl-4 pr-10 py-2.5 border border-gray-200 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:text-gray-500 transition-all placeholder:text-gray-400"
                     />

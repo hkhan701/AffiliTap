@@ -3,6 +3,7 @@ import { Sparkles, Save, Brain } from 'lucide-react';
 import InfoPopup from '../../components/infoPopup';
 import ConfirmModal from '@/components/confirmModal';
 import { defaultPrompts } from 'src/utils/template_utils';
+import { browserStorage } from '@/utils/browserStorage';
 
 const promptTypes = [
   'Promo Code',
@@ -46,10 +47,31 @@ export default function PromptEditor() {
   const MAX_CHARACTERS = 750; // Maximum characters allowed in the prompt
 
   useEffect(() => {
-    const saved = localStorage.getItem(`prompt-${selectedTab}`) || '';
-    setPromptText(saved);
-    setOriginalText(saved);
-    setHasChanges(false);
+    let cancelled = false;
+    const key = `prompt-${selectedTab}`;
+
+    const loadPrompt = async () => {
+      let saved = await browserStorage.get<string>(key);
+      if (saved === undefined && typeof localStorage !== 'undefined') {
+        const legacy = localStorage.getItem(key);
+        if (legacy !== null) {
+          saved = legacy;
+          await browserStorage.set(key, legacy);
+          localStorage.removeItem(key);
+        }
+      }
+      if (!cancelled) {
+        const value = saved || '';
+        setPromptText(value);
+        setOriginalText(value);
+        setHasChanges(false);
+      }
+    };
+
+    loadPrompt();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTab]);
 
   useEffect(() => {
@@ -86,10 +108,12 @@ export default function PromptEditor() {
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
-      localStorage.setItem(`prompt-${selectedTab}`, promptText.trim());
-      setOriginalText(promptText);
+      const trimmed = promptText.trim();
+      await browserStorage.set(`prompt-${selectedTab}`, trimmed);
+      setPromptText(trimmed);
+      setOriginalText(trimmed);
       setHasChanges(false);
       setPopupMessage(`AI training prompt for "${selectedTab}" has been saved successfully!`);
       setPopupType('success');
@@ -109,12 +133,14 @@ export default function PromptEditor() {
     setIsConfirmModalOpen(true);
   };
 
-  const handleConfirmLoadDefaults = () => {
+  const handleConfirmLoadDefaults = async () => {
     try {
-      // Save all default prompts to localStorage
-      Object.entries(defaultPrompts).forEach(([type, prompt]) => {
-        localStorage.setItem(`prompt-${type}`, prompt);
-      });
+      // Save all default prompts to browser.storage.local
+      await Promise.all(
+        Object.entries(defaultPrompts).map(([type, prompt]) =>
+          browserStorage.set(`prompt-${type}`, prompt)
+        )
+      );
 
       // Update current prompt text if it matches the selected tab
       setPromptText(defaultPrompts[selectedTab]);

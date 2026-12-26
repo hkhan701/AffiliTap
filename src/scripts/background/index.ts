@@ -21,7 +21,7 @@ browser.runtime.onInstalled.addListener((): void => {
     browserStorage.get("templates").then((templates) => {
       // store template as array
       if (!templates) {
-        browserStorage.set("templates", JSON.stringify([defaultTemplate]))
+        browserStorage.set("templates", [defaultTemplate])
       }
     })
   })

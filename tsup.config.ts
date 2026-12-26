@@ -1,4 +1,3 @@
-import { NodeModulesPolyfillPlugin } from "@esbuild-plugins/node-modules-polyfill"
 import { copy } from "esbuild-plugin-copy"
 import { defineConfig } from "tsup"
 
@@ -48,7 +47,6 @@ export default defineConfig({
   },
 
   esbuildPlugins: [
-    NodeModulesPolyfillPlugin(),
     copy({
       assets: [
         {

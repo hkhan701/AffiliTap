@@ -1,7 +1,6 @@
 import { browser } from "webextension-polyfill-ts"
 import { getPage } from "@/utils/urls"
 import { browserStorage } from "./browserStorage"
-import { get } from "http"
 
 /**
  * Converts a JPEG image URL to a PNG data URL.
@@ -10,17 +9,27 @@ import { get } from "http"
  * @returns {Promise<string>} Promise that resolves with the PNG data URL.
  */
 export const convertJpgToPng = (jpgUrl: string): Promise<string> => {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const img = new Image()
+    img.crossOrigin = "anonymous"
     img.onload = function () {
-      const canvas = document.createElement("canvas")
-      canvas.width = img.width
-      canvas.height = img.height
-      const ctx = canvas.getContext("2d")
-      ctx.drawImage(img, 0, 0)
-      const pngDataUrl = canvas.toDataURL("image/png")
-      resolve(pngDataUrl)
+      try {
+        const canvas = document.createElement("canvas")
+        canvas.width = img.width
+        canvas.height = img.height
+        const ctx = canvas.getContext("2d")
+        if (!ctx) {
+          reject(new Error("Failed to get 2D canvas context"))
+          return
+        }
+        ctx.drawImage(img, 0, 0)
+        const pngDataUrl = canvas.toDataURL("image/png")
+        resolve(pngDataUrl)
+      } catch (error) {
+        reject(error)
+      }
     }
+    img.onerror = () => reject(new Error(`Failed to load image: ${jpgUrl}`))
     img.src = jpgUrl
   })
 }
@@ -56,7 +65,7 @@ export const getHighResImageLink = (link: string): string => {
  * @param message The message to hash.
  * @returns A promise that resolves with the SHA-256 hash of the message as a hexadecimal string.
  */
-async function md5Hash(message: string): Promise<string> {
+async function sha256Hash(message: string): Promise<string> {
   const msgUint8 = new TextEncoder().encode(message)
   const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8)
   const hashArray = Array.from(new Uint8Array(hashBuffer))
@@ -92,7 +101,7 @@ export const getShortUrl = async (trackingId: string): Promise<string> => {
       createTime: new Date().getTime(),
     }
 
-    const linkId = await md5Hash(JSON.stringify(obj))
+    const linkId = await sha256Hash(JSON.stringify(obj))
     const linkToFetch = `https://www.amazon.ca/associates/sitestripe/getShortUrl?longUrl=${encodeURIComponent(
       `${longUrl}&linkCode=sl1&tag=${trackingId}&linkId=${linkId}`,
     )}&language=en_CA&ref_=as_li_ss_tl&marketplaceId=7`
@@ -286,16 +295,29 @@ export async function getAiGeneratedPost(
       'Custom Instructions'
     ];
 
+    // Load all templates from browser.storage.local (migrating from localStorage if needed)
+    const loadedTemplates = await Promise.all(
+      templateTypes.map(async (templateType) => {
+        const key = `prompt-${templateType}`;
+        let template = await browserStorage.get<string>(key);
+        if (template === undefined && typeof localStorage !== "undefined") {
+          const legacy = localStorage.getItem(key);
+          if (legacy !== null) {
+            template = legacy;
+            await browserStorage.set(key, legacy);
+            localStorage.removeItem(key);
+          }
+        }
+        return { templateType, template: template || "" };
+      })
+    );
+
     // Check for empty templates first
     const emptyTemplates: string[] = [];
-    const availableTemplates: string[] = [];
 
-    templateTypes.forEach((templateType) => {
-      const template = localStorage.getItem(`prompt-${templateType}`) || '';
+    loadedTemplates.forEach(({ templateType, template }) => {
       if (!template.trim()) {
         emptyTemplates.push(templateType);
-      } else {
-        availableTemplates.push(templateType);
       }
     });
 
@@ -310,15 +332,10 @@ export async function getAiGeneratedPost(
     }
 
     // Collect all templates into one comprehensive string
-    let combinedTemplate = '';
-
-    templateTypes.forEach((templateType) => {
-      const template = localStorage.getItem(`prompt-${templateType}`) || '';
-      combinedTemplate += `\n\n--- ${templateType} Instructions ---\n${template}`;
-    });
-
-    // Clean up the combined template (remove leading newlines)
-    combinedTemplate = combinedTemplate.trim();
+    const combinedTemplate = loadedTemplates
+      .map(({ templateType, template }) => `--- ${templateType} Instructions ---\n${template}`)
+      .join('\n\n')
+      .trim();
 
     const response = await fetch("https://title-summarizer.vercel.app/generate_post", {
       method: "POST",
