@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Sparkles, Save, Brain } from 'lucide-react';
 import InfoPopup from '../../components/infoPopup';
 import ConfirmModal from '@/components/confirmModal';
-import { defaultPrompts } from 'src/utils/template_utils';
+import { defaultPrompts, templatePlaceholders } from 'src/utils/template_utils';
 import { browserStorage } from '@/utils/browserStorage';
 
 const promptTypes = [
@@ -14,21 +14,6 @@ const promptTypes = [
 ] as const;
 
 type PromptType = typeof promptTypes[number];
-
-const variableTags = [
-  { label: 'Product Title', value: '{product_title}', bgColor: 'bg-green-50', borderColor: 'border-green-300', textColor: 'text-green-700' },
-  { label: 'Current Price', value: '{current_price}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'List Price', value: '{list_price}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'Discount Percentage', value: '{discount_percentage}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'Coupon', value: '{coupon}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'Coupon Percentage', value: '{coupon_percentage}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'Promo Code', value: '{promo_code}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'Promo Code Discount', value: '{discount_percent}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'Checkout Discount', value: '{checkout_discount}', bgColor: 'bg-blue-50', borderColor: 'border-blue-300', textColor: 'text-blue-700' },
-  { label: 'Final Price', value: '{final_price}', bgColor: 'bg-gray-50', borderColor: 'border-gray-300', textColor: 'text-gray-700' },
-  { label: 'Rating', value: '{rating}', bgColor: 'bg-amber-50', borderColor: 'border-amber-300', textColor: 'text-amber-700' },
-  { label: 'Affiliate Link', value: '{affiliate_link}', bgColor: 'bg-red-50', borderColor: 'border-red-300', textColor: 'text-red-700' },
-];
 
 export default function PromptEditor() {
   const [selectedTab, setSelectedTab] = useState<PromptType>('Promo Code');
@@ -242,11 +227,11 @@ export default function PromptEditor() {
         <div>
           <p className="text-sm text-gray-700 font-medium mb-2">Available Variables:</p>
           <div className="flex flex-wrap gap-2">
-            {variableTags.map((v) => (
+            {templatePlaceholders.map((v) => (
               <button
-                key={v.value}
+                key={v.key}
                 className={`text-sm px-3 py-2 rounded-lg ${v.bgColor} ${v.borderColor} ${v.textColor} border hover:scale-105 transition-all duration-200 font-medium`}
-                onClick={() => handleInsertVariable(v.value)}
+                onClick={() => handleInsertVariable(v.key)}
               >
                 {v.label}
               </button>

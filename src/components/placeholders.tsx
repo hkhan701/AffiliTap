@@ -12,29 +12,28 @@ import promo_code_percentage from 'src/assets/images/promo_code_percentage.png';
 import checkout_discount from 'src/assets/images/checkout_discount.png';
 
 
+import { templatePlaceholders } from '@/utils/template_utils';
+
+const placeholderImages: Record<string, string> = {
+    '{current_price}': current_price,
+    '{list_price}': list_price,
+    '{discount_percentage}': discount_percentage,
+    '{coupon_$}': coupon_amount,
+    '{coupon_%}': coupon_percentage,
+    '{promo_code}': promo_code,
+    '{promo_code_%}': promo_code_percentage,
+    '{checkout_discount_$}': checkout_discount,
+    '{checkout_discount_%}': checkout_discount,
+    '{dynamic_checkout_discount}': checkout_discount,
+};
+
 export default function Placeholders() {
     const [copiedPlaceholder, setCopiedPlaceholder] = useState<string | null>(null)
 
-    const placeholders: {
-        key: string
-        description: string
-        image?: string
-    }[] = [
-            { key: '{product_name}', description: 'Product name' },
-            { key: '{current_price}', description: 'Price without coupons or promo codes', image: current_price },
-            { key: '{list_price}', description: 'Original price of the product', image: list_price },
-            { key: '{discount_percentage}', description: 'Discount percentage', image: discount_percentage },
-            { key: '{coupon_$}', description: 'Coupon dollar amount off', image: coupon_amount },
-            { key: '{coupon_%}', description: 'Coupon percentage off', image: coupon_percentage },
-            { key: '{dynamic_coupon}', description: 'Dynamic coupon populates either {coupon_$} or {coupon_%} based on what exists' },
-            { key: '{promo_code}', description: 'Promo code (e.g., "HJY10OPF")', image: promo_code },
-            { key: '{promo_code_%}', description: 'Percentage off of the promo code', image: promo_code_percentage },
-            { key: '{checkout_discount_$}', description: 'Discount amount applied automatically at checkout', image: checkout_discount },
-            { key: '{checkout_discount_%}', description: 'Discount percentage off applied automatically at checkout', image: checkout_discount },
-            { key: '{dynamic_checkout_discount}', description: 'Dynamic checkout discount populates either {checkout_discount_$} or {checkout_discount_%} based on what exists', image: checkout_discount },
-            { key: '{final_price}', description: 'Price calculated after coupons and promo codes' },
-            { key: '{rating}', description: 'Rating of the product out of 5 stars' },
-            { key: '{amz_link}', description: 'Your Amazon affiliate link for the product (based on your link type setting)' }]
+    const placeholders = templatePlaceholders.map((placeholder) => ({
+        ...placeholder,
+        image: placeholderImages[placeholder.key],
+    }));
 
     const handleCopyPlaceholder = (key: string) => {
         navigator.clipboard.writeText(key);
