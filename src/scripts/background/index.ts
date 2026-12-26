@@ -27,17 +27,6 @@ browser.runtime.onInstalled.addListener((): void => {
   })
 })
 
-// browser.alarms.onAlarm.addListener(async (alarm) => {
-//   if (alarm.name === "CHECK-LICENSE") {
-//     await verifyLicenseKey()
-//   }
-// })
-
-// browser.alarms.create("CHECK-LICENSE", {
-//   when: Date.now() + 10,
-//   periodInMinutes: 30,
-// }) // validate license every 30 mins
-
 // Listen for product data updates from the content script
 browser.runtime.onMessage.addListener(async (message) => {
   if (message.action === "SEND_PRODUCT_DATA") {
@@ -63,7 +52,9 @@ browser.tabs.onActivated.addListener((activeInfo) => {
       if (
         tab &&
         tab.url &&
-        (tab.url.includes("amazon.ca") || tab.url.includes("amazon.com"))
+        (tab.url.includes("amazon.ca") ||
+          tab.url.includes("amazon.com") ||
+          tab.url.includes("amazon.co.uk"))
       ) {
         // Set the new active Amazon tab
         activeAmazonTabId = activeInfo.tabId
@@ -87,7 +78,9 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     changeInfo.status === "complete" && // Wait for the tab to fully load
     tab &&
     tab.url &&
-    (tab.url.includes("amazon.ca") || tab.url.includes("amazon.com"))
+    (tab.url.includes("amazon.ca") ||
+      tab.url.includes("amazon.com") ||
+      tab.url.includes("amazon.co.uk"))
   ) {
     // Request product data when the tab finishes loading
     // console.log("Requesting product data on update");

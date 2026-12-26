@@ -140,21 +140,21 @@ export const getTrackingIds = async () => {
     const caTrackingIds =
       caResult.status === "fulfilled" && caResult.value.storeTagMap
         ? Object.values(caResult.value.storeTagMap)
-            .flat()
-            .map((id) => ({ id, country: "CA" }))
+          .flat()
+          .map((id) => ({ id, country: "CA" }))
         : [];
 
     const usTrackingIds =
       usResult.status === "fulfilled" && usResult.value.storeTagMap
         ? Object.values(usResult.value.storeTagMap)
-            .flat()
-            .map((id) => ({ id, country: "US" }))
+          .flat()
+          .map((id) => ({ id, country: "US" }))
         : [];
     const ukTrackingIds =
       ukResult.status === "fulfilled" && ukResult.value.storeTagMap
         ? Object.values(ukResult.value.storeTagMap)
-            .flat()
-            .map((id) => ({ id, country: "UK" }))
+          .flat()
+          .map((id) => ({ id, country: "UK" }))
         : [];
 
     return [...caTrackingIds, ...usTrackingIds, ...ukTrackingIds];
@@ -182,18 +182,6 @@ export const shortenProductName = (
     ? ""
     : productName.split(" ").slice(0, titleLimit).join(" ")
 
-// Update with real purchase link
-export const handlePurchaseRedirect = () => {
-  window.open(
-    "https://affilitap.lemonsqueezy.com/buy/7ab05e49-af4e-45a3-8597-41ed999ca240",
-    "_blank",
-  )
-}
-
-export const handleBillingRedirect = () => {
-  window.open("https://affilitap.lemonsqueezy.com/billing", "_blank")
-}
-
 export const handleAddTemplate = () => {
   browser.tabs.create({ url: browser.runtime.getURL(getPage("index.html")) })
 }
@@ -206,13 +194,13 @@ export interface AiTitleResponse {
 export async function getAiGeneratedTitle(fullTitle: string): Promise<AiTitleResponse | null> {
   try {
     const userId = await getUserId();
-    
+
     const response = await fetch("https://title-summarizer.vercel.app/summarize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         title: fullTitle,
-        user_id: userId 
+        user_id: userId
       }),
     });
 
@@ -242,11 +230,11 @@ export const getUserId = async (): Promise<string> => {
   try {
     // Try to get existing user ID from storage
     const existingUserId = await browserStorage.get('userId');
-    
+
     if (existingUserId) {
       return existingUserId;
     }
-    
+
     // Get the first available tracking ID from Amazon Associates
     let trackingId = 'no_tracking_id';
     try {
@@ -258,13 +246,13 @@ export const getUserId = async (): Promise<string> => {
     } catch (error) {
       console.warn('Could not fetch tracking IDs for user ID generation:', error);
     }
-    
+
     // Generate a new user ID if none exists
     const newUserId = generateUniqueId(trackingId);
-    
+
     // Store the new user ID
     await browserStorage.set('userId', newUserId);
-    
+
     return newUserId;
   } catch (error) {
     console.error('Error managing user ID:', error);
@@ -288,16 +276,16 @@ export async function getAiGeneratedPost(
 ): Promise<AiPostResponse> {
   try {
     const userId = await getUserId();
-    
+
     // Define all template types
     const templateTypes = [
       'Promo Code',
-      'Price Drop', 
+      'Price Drop',
       'Clip Coupon',
       'Checkout Discount',
       'Custom Instructions'
     ];
-    
+
     // Check for empty templates first
     const emptyTemplates: string[] = [];
     const availableTemplates: string[] = [];
@@ -314,7 +302,7 @@ export async function getAiGeneratedPost(
     // Return detailed error if any templates are empty
     if (emptyTemplates.length > 0) {
       const emptyList = emptyTemplates.join(', ');
-      
+
       throw new Error(
         `Missing AI training templates for: ${emptyList}. \n` +
         `Please set up all template categories in the "Train Your AI" section before generating posts.`
@@ -334,11 +322,11 @@ export async function getAiGeneratedPost(
 
     const response = await fetch("https://title-summarizer.vercel.app/generate_post", {
       method: "POST",
-      headers: { 
+      headers: {
         "Content-Type": "application/json",
         "Accept": "application/json"
       },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         user_id: userId,
         template: combinedTemplate,
         product: productData
@@ -380,38 +368,38 @@ const generateUniqueId = (trackingId?: string): string => {
   const timestamp = Date.now().toString(36);
   const randomPart = Math.random().toString(36).substring(2, 15);
   const additionalRandom = Math.random().toString(36).substring(2, 15);
-  
+
   let uniqueId = `user_${timestamp}_${randomPart}_${additionalRandom}`;
-  
+
   if (trackingId && trackingId.trim()) {
     uniqueId += `_${trackingId.trim()}`;
   }
-  
+
   return uniqueId;
 };
 
 export type LinkType = 'amazon' | 'posttap' | 'joylink' | 'geniuslink' | 'linktwin';
 
 export const getLinkByType = async (url: string, linkType: LinkType = 'amazon', trackingId?: string): Promise<string> => {
-        url = removeTagFromUrl(url);
-        switch (linkType) {
-            case 'posttap':
-                const postTapResult = await fetchPostTapLink(await getShortUrl(trackingId || ''));
-                return postTapResult.link || url;
-            case 'joylink':
-                const joyLinkResult = await fetchJoyLink(url);
-                return joyLinkResult.link || url;
-            case 'geniuslink':
-                const geniusResult = await fetchGeniusLink(url, trackingId || "");
-                return geniusResult.link || url;
-            case 'linktwin':
-                const linkTwinResult = await fetchLinkTwinLink(url);
-                return linkTwinResult.link || url;
-            case 'amazon':
-              return await getShortUrl(trackingId || '');
-            default:
-                return await getShortUrl(trackingId || '');
-        }
+  url = removeTagFromUrl(url);
+  switch (linkType) {
+    case 'posttap':
+      const postTapResult = await fetchPostTapLink(await getShortUrl(trackingId || ''));
+      return postTapResult.link || url;
+    case 'joylink':
+      const joyLinkResult = await fetchJoyLink(url);
+      return joyLinkResult.link || url;
+    case 'geniuslink':
+      const geniusResult = await fetchGeniusLink(url, trackingId || "");
+      return geniusResult.link || url;
+    case 'linktwin':
+      const linkTwinResult = await fetchLinkTwinLink(url);
+      return linkTwinResult.link || url;
+    case 'amazon':
+      return await getShortUrl(trackingId || '');
+    default:
+      return await getShortUrl(trackingId || '');
+  }
 };
 
 async function fetchJoyLink(url: string): Promise<{ link: string; error: string }> {
@@ -543,20 +531,20 @@ async function fetchLinkTwinLink(url: string): Promise<{ link: string; error: st
     }
 
     const data = await response.json();
-    
+
     if (data.error) {
       throw new Error(data.message || 'LinkTwin API returned an error');
     }
 
-    return { 
-      link: data.data?.shorturl || '', 
-      error: '' 
+    return {
+      link: data.data?.shorturl || '',
+      error: ''
     };
   } catch (err: any) {
     console.error('LinkTwin error:', err);
-    return { 
-      link: '', 
-      error: err.message || 'Unknown error' 
+    return {
+      link: '',
+      error: err.message || 'Unknown error'
     };
   }
 }
@@ -573,26 +561,26 @@ function generateUniqueName(length: number): string {
  * @returns The URL without tag parameters
  */
 function removeTagFromUrl(url: string): string {
-    try {
-        const urlObj = new URL(url); 
-        urlObj.searchParams.delete('tag');
-        return urlObj.toString();
-    } catch (error) {
-        return url
-    }
+  try {
+    const urlObj = new URL(url);
+    urlObj.searchParams.delete('tag');
+    return urlObj.toString();
+  } catch (error) {
+    return url
+  }
 }
 
 export async function updateCopied(): Promise<void> {
   try {
     const userId = await getUserId();
-    
+
     await fetch("https://title-summarizer.vercel.app/copied", {
       method: "POST",
-      headers: { 
-        "Content-Type": "application/json" 
+      headers: {
+        "Content-Type": "application/json"
       },
-      body: JSON.stringify({ 
-        user_id: userId 
+      body: JSON.stringify({
+        user_id: userId
       }),
     });
   } catch {

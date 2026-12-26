@@ -537,7 +537,7 @@ export default function SidePanel() {
 
             </div>
 
-            {/* License Error/Success Popup */}
+            {/* Error/Success Popup */}
             <InfoPopup
                 isOpen={isPopupOpen}
                 message={popupMessage}
