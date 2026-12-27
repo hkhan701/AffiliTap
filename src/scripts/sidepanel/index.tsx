@@ -1,21 +1,27 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { browser } from "webextension-polyfill-ts";
-import { handleAddTemplate, getLinkByType, shortenProductName, convertJpgToPng, getAiGeneratedTitle, getAiGeneratedPost, updateCopied } from "@/utils/utils";
+import { handleAddTemplate, getLinkByType, getTrackingIds, shortenProductName, convertJpgToPng, getAiGeneratedTitle, getAiGeneratedPost, updateCopied, LinkType } from "@/utils/utils";
 import { Template } from "@/utils/template_utils";
 import { browserStorage } from "@/utils/browserStorage";
-import { Plus, Hash, CheckCircle, Copy, AlertCircle, ChevronDown, Sparkles, Link } from 'lucide-react';
+import { Plus, Hash, CheckCircle, Copy, AlertCircle, Sparkles, Link } from 'lucide-react';
 // @ts-ignore
 import logo from 'src/assets/images/logo.svg';
 
 import InfoPopup from '@/components/infoPopup';
 import HelpCard from "@/components/helpCard";
 import ProductImageCard from "@/components/productImageCard";
+import Dropdown from "@/components/dropdown";
 
 import "../../globals.css";
-import DealsPromotionCard from "@/components/dealsPromotionCard";
-import FacebookGroupInvitationCard from "@/components/facebookGroupInvitationCard";
 
+const LINK_TYPE_OPTIONS: { value: LinkType; label: string }[] = [
+    { value: 'amazon', label: 'Amazon' },
+    { value: 'posttap', label: 'PostTap' },
+    { value: 'joylink', label: 'JoyLink' },
+    { value: 'geniuslink', label: 'GeniusLink' },
+    { value: 'linktwin', label: 'LinkTwin' },
+];
 
 export default function SidePanel() {
     const [isPopupOpen, setIsPopupOpen] = useState(false);
@@ -26,6 +32,7 @@ export default function SidePanel() {
     const [imageCopied, setImageCopied] = useState(false);
     const [templates, setTemplates] = useState<Template[]>([]);
     const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+    const [trackingIds, setTrackingIds] = useState<{ id: string; country: string }[]>([]);
     const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
     const [isGeneratingPost, setIsGeneratingPost] = useState(false);
     const [aiError, setAiError] = useState<string | null>(null);
@@ -59,8 +66,16 @@ export default function SidePanel() {
         }
     };
 
-    const handleTemplateChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-        setSelectedTemplate(event.target.value);
+    const handleTemplateChange = (templateId: string) => {
+        setSelectedTemplate(templateId);
+    };
+
+    const handleTemplateFieldChange = async (updates: Partial<Pick<Template, 'trackingId' | 'linkType'>>) => {
+        const updatedTemplates = templates.map((template) =>
+            template.id === selectedTemplate ? { ...template, ...updates } : template
+        );
+        setTemplates(updatedTemplates);
+        await browserStorage.set('templates', updatedTemplates);
     };
 
     const fetchProductData = async () => {
@@ -88,6 +103,9 @@ export default function SidePanel() {
     useEffect(() => {
         fetchProductData();
         fetchTemplates();
+        getTrackingIds().then((ids) => {
+            setTrackingIds(ids.map(({ id, country }) => ({ id: String(id), country })));
+        });
 
         // Listen for product data updates from the background script
         browser.runtime.onMessage.addListener(handleProductDataUpdate);
@@ -298,245 +316,253 @@ export default function SidePanel() {
     };
 
     const selectedTemplateData = templates.find(t => t.id === selectedTemplate);
+    const trackingIdOptions = Array.from(
+        new Set([
+            ...(selectedTemplateData?.trackingId ? [selectedTemplateData.trackingId] : []),
+            ...trackingIds.map(({ id }) => id),
+        ])
+    );
+
+    const commissionText = (() => {
+        if (!productData?.commission_rate) return null;
+        const rate = parseFloat(String(productData.commission_rate).replace('%', '')) / 100;
+        const price = parseFloat(String(productData.current_price || '0').replace(/[^0-9.]/g, ''));
+        if (Number.isNaN(rate) || Number.isNaN(price)) {
+            return { amount: null, rate: productData.commission_rate };
+        }
+        return {
+            amount: `$${(price * rate).toFixed(2)}`,
+            rate: productData.commission_rate,
+        };
+    })();
 
     return (
-        <div className="bg-blue-100 h-full">
-            <div className="p-3 border-b border-gray-200 flex items-center justify-between">
-                <a href="https://affilitap.vercel.app" target="_blank" rel="noopener noreferrer">
-                    <img src={logo} alt="logo" width={120} className="transform transition-transform duration-300 hover:scale-105" />
-                </a>
-            </div>
-            <div className="p-3 space-y-5">
-
-                <div className="flex flex-col items-center space-y-5">
-                    <button
-                        onClick={handleAddTemplate}
-                        className="w-full bg-blue-500 text-white text-lg font-semibold py-2 px-4 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 flex items-center justify-center group"
+        <div className="min-h-screen bg-[#e4ecfb] p-3 text-gray-900">
+            <div className="mx-auto max-w-md space-y-3">
+                {/* Header */}
+                <header className="flex items-center justify-between gap-3 pt-0.5">
+                    <a
+                        href="https://affilitap.vercel.app"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center"
                     >
-                        <Plus className="mr-2 h-5 w-5 transition-transform duration-200 group-hover:rotate-90" />
-                        Create New Template
+                        <img
+                            src={logo}
+                            alt="AffiliTap"
+                            width={118}
+                            className="h-auto w-[118px] transition-transform duration-200 hover:scale-[1.03]"
+                        />
+                    </a>
+                    <button
+                        type="button"
+                        onClick={handleAddTemplate}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-100 bg-white px-3.5 py-2 text-xs font-semibold text-blue-600 shadow-sm transition-colors duration-200 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                    >
+                        <Plus className="h-4 w-4 shrink-0" />
+                        <span>Create New Template</span>
                     </button>
+                </header>
 
-                    {/* Post Preview */}
-                    <div className="w-full bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden relative">
-                        {/* Header Section */}
-                        <div className="p-5 border-b border-gray-200 bg-white">
-                            <label htmlFor="template-select" className="block text-sm font-semibold text-gray-700 mb-2">
-                                Choose Template
-                            </label>
+                {/* Template Selector */}
+                <div>
+                    <Dropdown
+                        fullWidth
+                        ariaLabel="Choose template"
+                        value={selectedTemplate}
+                        placeholder="No templates available"
+                        onChange={handleTemplateChange}
+                        options={templates.map((template) => ({
+                            value: template.id,
+                            label: `${template.name}${template.isDefault ? ' (Default)' : ''}`,
+                        }))}
+                        triggerClassName={`rounded-2xl border bg-white py-3 pl-4 pr-3.5 text-sm font-semibold text-gray-900 shadow-sm hover:border-blue-200 ${templates.length > 0 ? 'border-blue-100/90' : 'border-blue-100/70'
+                            }`}
+                        chevronClassName="ml-2 h-4 w-4 text-gray-600"
+                        optionClassName="text-sm py-2.5 px-3"
+                    />
 
-                            <div className="relative">
-                                <select
-                                    id="template-select"
-                                    value={selectedTemplate}
-                                    onChange={handleTemplateChange}
-                                    className="w-full appearance-none pl-4 pr-10 py-3 bg-gray-50 
-                     text-gray-900 border border-gray-200 rounded-xl cursor-pointer
-                     focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500
-                     transition-all duration-200 hover:bg-gray-100/80 font-medium"
-                                >
-                                    {templates.length > 0 ? (
-                                        templates.map((template) => (
-                                            <option key={template.id} value={template.id}>
-                                                {template.name} {template.isDefault && '(Default)'}
-                                            </option>
-                                        ))
-                                    ) : (
-                                        <option disabled>No templates available</option>
-                                    )}
-                                </select>
-                                <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
-                            </div>
-
-                            {/* Empty State Warning */}
-                            {templates.length === 0 && (
-                                <div className="mt-2 flex items-center p-2 text-xs text-amber-600 bg-amber-50 rounded-lg border border-amber-100">
-                                    <AlertCircle className="mr-1.5 h-4 w-4" />
-                                    No templates available
-                                </div>
-                            )}
+                    {templates.length === 0 && (
+                        <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
+                            <AlertCircle className="h-4 w-4 shrink-0" />
+                            <span>No templates yet. Create one to get started.</span>
                         </div>
+                    )}
+                </div>
 
-                        <div className="p-4 space-y-4">
-
-                            {/* Tracking ID and Link Type Badges */}
-                            {(selectedTemplateData?.trackingId || selectedTemplateData?.linkType) && (
-                                <div className="flex flex-wrap items-center gap-2 text-xs">
-                                    {selectedTemplateData?.trackingId && (
-                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-50 rounded-md border border-gray-200">
-                                            <Hash className="h-3.5 w-3.5 text-gray-400" />
-                                            <span className="text-gray-500">ID:</span>
-                                            <code className="text-gray-700 font-medium">
-                                                {selectedTemplateData.trackingId}
-                                            </code>
-                                        </div>
-                                    )}
-
-                                    {selectedTemplateData?.linkType && (
-                                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-50 rounded-md border border-blue-200">
-                                            <Link className="h-3.5 w-3.5 text-blue-500" />
-                                            <span className="text-blue-600 font-semibold uppercase tracking-wide">
-                                                {selectedTemplateData.linkType}
-                                            </span>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            <div className="mt-4 space-y-3">
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={handleAiReplaceTitle}
-                                        disabled={isGeneratingTitle || !productData}
-                                        className={`flex items-center gap-2 px-2 py-2 rounded-md transition border ring-2 ring-purple-500
-        ${isGeneratingTitle ? "bg-purple-300" : "bg-purple-100 hover:bg-purple-200"}
-        text-purple-800 font-medium shadow-sm disabled:opacity-50`}
-                                    >
-                                        <Sparkles className="h-4" />
-                                        {isGeneratingTitle ? "Generating..." : "Condense Product Name"}
-                                    </button>
-
-                                    <button
-                                        disabled={isGeneratingPost || !productData}
-                                        onClick={() => { handleAiReplacePost() }}
-                                        className={`flex items-center gap-2 px-2 py-2 rounded-md transition border ring-2 ring-purple-500
-        ${isGeneratingPost ? "bg-purple-300" : "bg-purple-100 hover:bg-purple-200"}
-        text-purple-800 font-medium shadow-sm disabled:opacity-50`}
-                                    >
-                                        <Sparkles className="h-4" />
-                                        {isGeneratingPost ? "Generating..." : "Generate AI Post"}
-                                    </button>
-
-
-                                </div>
-                                {aiError && (
-                                    <div className="flex items-start space-x-3 p-4 bg-red-50 border border-red-200 rounded-lg">
-                                        <AlertCircle className="h-5 w-5 text-red-500 mt-0.5 flex-shrink-0" />
-                                        <div className="text-sm text-red-800">
-                                            <p className="font-medium mb-1">Error</p>
-                                            <p>{aiError}</p>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {remainingUsage !== null && (
-                                    <div className="bg-gray-50 rounded-md p-2.5 border border-gray-200">
-                                        <div className="flex items-center justify-between mb-1.5">
-                                            <span className="text-xs font-medium text-gray-700">Daily AI Usage</span>
-                                            <span className="text-xs text-gray-600">{remainingUsage}/100</span>
-                                        </div>
-                                        <div className="w-full bg-gray-200 rounded-full h-1.5">
-                                            <div
-                                                className={`h-1.5 rounded-full transition-all duration-500 ${remainingUsage > 50 ? 'bg-green-500' : remainingUsage > 20 ? 'bg-yellow-500' : 'bg-red-500'
-                                                    }`}
-                                                style={{ width: `${(remainingUsage / 100) * 100}%` }}
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Preview Content */}
-                            <div className="relative">
-                                <div className="bg-gray-50 rounded-lg border border-gray-200">
-                                    <div className="px-4 py-3 border-b border-gray-200 bg-gray-100/50">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-sm font-medium text-gray-600">Post Preview</span>
-                                            <button
-                                                onClick={() => copyToClipboard(previewText)}
-                                                className={`flex items-center px-4 py-2 rounded-lg font-medium
-                                                                   transition-all duration-200 ${copied
-                                                        ? 'bg-green-50 text-green-600 border border-green-200'
-                                                        : 'bg-gray-50 text-gray-700 border border-gray-200 hover:bg-gray-100'
-                                                    } disabled:opacity-60 disabled:cursor-not-allowed`}
-                                            >
-                                                {copied ? (
-                                                    <>
-                                                        <CheckCircle className="w-5 h-5 mr-2" />
-                                                        Copied!
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <Copy className="w-5 h-5 mr-2" />
-                                                        Copy
-                                                    </>
-                                                )}
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div className="p-4">
-                                        {isLoadingPreview ? (
-                                            <div className="flex items-center justify-center py-8">
-                                                <div className="flex flex-col items-center gap-3">
-                                                    <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
-                                                    <span className="text-sm text-gray-500">Loading preview...</span>
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono">
-                                                {previewText}
-                                            </pre>
-                                        )}
-                                    </div>
-
-                                    {/* Amazon Commission Rate */}
-                                    {productData?.commission_rate && (
-                                        <div className="px-4 py-3 border-t border-gray-200 bg-gray-50">
-                                            <div className="flex items-start gap-2">
-                                                <div className="relative">
-                                                    <svg
-                                                        className="w-4 h-4 text-gray-500 mt-0.5 cursor-help"
-                                                        fill="none"
-                                                        stroke="currentColor"
-                                                        viewBox="0 0 24 24"
-                                                        onMouseEnter={() => setShowCommissionTooltip(true)}
-                                                        onMouseLeave={() => setShowCommissionTooltip(false)}
-                                                    >
-                                                        <circle cx="12" cy="12" r="10" strokeWidth="2" />
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 16v-4m0-4h.01" />
-                                                    </svg>
-                                                    {showCommissionTooltip && (
-                                                        <div className="absolute z-50 left-0 bottom-full mb-2 w-64 px-3 py-2 text-xs text-white bg-gray-900 rounded-lg shadow-lg">
-                                                            Estimated from Amazon category data. Accuracy not guaranteed.
-                                                            <div className="absolute left-2 top-full w-2 h-2 bg-gray-900 transform rotate-45 -mt-1"></div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                <div>
-                                                    <p className="text-xs text-gray-500 font-medium mb-0.5">Amazon Commission Rate</p>
-                                                    <p className="text-sm font-semibold text-blue-600">
-                                                        {(() => {
-                                                            const rate = parseFloat(productData.commission_rate.replace('%', '')) / 100;
-                                                            const price = parseFloat(productData.current_price || '0');
-                                                            const commission = (price * rate).toFixed(2);
-                                                            return `$${commission}/sale (${productData.commission_rate})`;
-                                                        })()}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
+                {/* Main Card */}
+                <main className="w-full space-y-3.5 rounded-2xl border border-blue-100/80 bg-white p-3.5 shadow-sm">
+                    {/* Product Image & Copy Image */}
                     <ProductImageCard
                         productData={productData}
                         copyImageToClipboard={copyImageToClipboard}
                         imageCopied={imageCopied}
                     />
-                </div>
 
-                {/* Deals Promotion Card */}
-                {/* <DealsPromotionCard /> */}
+                    {/* Tracking ID & Link Type Pills */}
+                    {selectedTemplateData && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {trackingIdOptions.length > 0 && (
+                                trackingIdOptions.length > 1 ? (
+                                    <Dropdown
+                                        ariaLabel="Tracking ID"
+                                        value={selectedTemplateData.trackingId}
+                                        placeholder="Select ID"
+                                        onChange={(id) => handleTemplateFieldChange({ trackingId: id })}
+                                        options={trackingIdOptions.map((id) => ({ value: id, label: id }))}
+                                        leadingIcon={<Hash className="h-3.5 w-3.5 text-gray-500" />}
+                                        triggerClassName="gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200/80"
+                                        chevronClassName="h-3.5 w-3.5 text-gray-500"
+                                        optionClassName="text-xs"
+                                    />
+                                ) : (
+                                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-medium text-gray-700">
+                                        <Hash className="h-3.5 w-3.5 text-gray-500" />
+                                        <span>{trackingIdOptions[0]}</span>
+                                    </span>
+                                )
+                            )}
 
-                {/* Facebook group invitation card*/}
-                <FacebookGroupInvitationCard />
+                            <Dropdown
+                                ariaLabel="Link type"
+                                value={selectedTemplateData.linkType || 'amazon'}
+                                onChange={(linkType) => handleTemplateFieldChange({ linkType: linkType as LinkType })}
+                                options={LINK_TYPE_OPTIONS}
+                                leadingIcon={<Link className="h-3.5 w-3.5 text-blue-600" />}
+                                triggerClassName="gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100/80"
+                                chevronClassName="h-3.5 w-3.5 text-blue-600"
+                                optionClassName="text-xs"
+                            />
+                        </div>
+                    )}
 
-                {/* Having trouble with data card */}
+                    {/* Post Preview */}
+                    <div className="border-y-2 border-dashed border-blue-300/80 py-3.5">
+                        {isLoadingPreview ? (
+                            <div className="flex flex-col items-center justify-center gap-2.5 py-6">
+                                <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+                                <span className="text-xs text-gray-500">Loading preview...</span>
+                            </div>
+                        ) : (
+                            <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-gray-800">
+                                {previewText || "No product data available. Open an Amazon product page to preview a post."}
+                            </p>
+                        )}
+                    </div>
+
+                    {/* Commission Estimate */}
+                    {commissionText && (
+                        <div className="relative flex items-center justify-between gap-2 rounded-xl border border-blue-100/70 bg-[#f2f6fc] px-3.5 py-2.5">
+                            <p className="text-xs text-gray-700">
+                                Commission:{' '}
+                                {commissionText.amount ? (
+                                    <>
+                                        <span className="font-semibold text-gray-900">{commissionText.amount} per sale</span>{' '}
+                                        <span className="text-gray-500">({commissionText.rate}, estimate)</span>
+                                    </>
+                                ) : (
+                                    <span className="font-semibold text-gray-900">{commissionText.rate} (estimate)</span>
+                                )}
+                            </p>
+                            <div
+                                className="relative shrink-0"
+                                onMouseEnter={() => setShowCommissionTooltip(true)}
+                                onMouseLeave={() => setShowCommissionTooltip(false)}
+                            >
+                                <button
+                                    type="button"
+                                    aria-label="Commission estimate details"
+                                    onFocus={() => setShowCommissionTooltip(true)}
+                                    onBlur={() => setShowCommissionTooltip(false)}
+                                    className="flex items-center text-gray-400 transition-colors hover:text-gray-600 focus:outline-none"
+                                >
+                                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <circle cx="12" cy="12" r="10" strokeWidth="1.8" />
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 16v-4m0-4h.01" />
+                                    </svg>
+                                </button>
+                                {showCommissionTooltip && (
+                                    <div className="absolute bottom-full right-0 z-50 mb-2 w-56 rounded-lg bg-gray-900 px-3 py-2 text-[11px] leading-snug text-white shadow-lg">
+                                        Estimated from Amazon category data. Accuracy not guaranteed.
+                                        <div className="absolute right-2 top-full -mt-1 h-2 w-2 rotate-45 bg-gray-900" />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* AI Actions */}
+                    <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <button
+                                type="button"
+                                onClick={handleAiReplaceTitle}
+                                disabled={isGeneratingTitle || !productData}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs font-semibold text-purple-700 transition-colors duration-200 hover:bg-purple-100/80 focus:outline-none focus:ring-2 focus:ring-purple-400/30 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                                <span>{isGeneratingTitle ? "Shortening..." : "Shorten name"}</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={handleAiReplacePost}
+                                disabled={isGeneratingPost || !productData}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs font-semibold text-purple-700 transition-colors duration-200 hover:bg-purple-100/80 focus:outline-none focus:ring-2 focus:ring-purple-400/30 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                                <span>{isGeneratingPost ? "Writing..." : "Write AI post"}</span>
+                            </button>
+                        </div>
+
+                        {aiError && (
+                            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800">
+                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                                <p className="whitespace-pre-line leading-relaxed">{aiError}</p>
+                            </div>
+                        )}
+
+                        {remainingUsage !== null && (
+                            <div className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2">
+                                <div className="mb-1 flex items-center justify-between text-[11px]">
+                                    <span className="font-medium text-gray-600">Daily AI usage</span>
+                                    <span className="text-gray-500">{remainingUsage}/100 left</span>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-gray-200">
+                                    <div
+                                        className={`h-1.5 rounded-full transition-all duration-500 ${remainingUsage > 50 ? 'bg-emerald-500' : remainingUsage > 20 ? 'bg-amber-500' : 'bg-red-500'
+                                            }`}
+                                        style={{ width: `${Math.min(100, Math.max(0, (remainingUsage / 100) * 100))}%` }}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Primary Copy Post Button */}
+                    <button
+                        type="button"
+                        onClick={() => copyToClipboard(previewText)}
+                        disabled={!previewText || isLoadingPreview}
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50 ${copied ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
+                            }`}
+                    >
+                        {copied ? (
+                            <>
+                                <CheckCircle className="h-4 w-4" />
+                                <span>Copied!</span>
+                            </>
+                        ) : (
+                            <>
+                                <Copy className="h-4 w-4" />
+                                <span>Copy post</span>
+                            </>
+                        )}
+                    </button>
+                </main>
+
+                {/* Having trouble card */}
                 <HelpCard />
-
             </div>
 
             {/* Error/Success Popup */}

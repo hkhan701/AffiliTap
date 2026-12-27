@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, CheckCircle, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CheckCircle, ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 
 type Props = {
   productData?: { image_url?: string; alt_images?: string[] } | null;
@@ -29,25 +29,26 @@ export default function ProductImageCard({ productData, imageCopied, copyImageTo
   const index = Math.max(images.indexOf(selectedUrl), 0);
   const current = images[index];
   const copied = imageCopied && copiedUrl === current;
-  const CopyIcon = copied ? CheckCircle : Copy;
+  const ActionIcon = copied ? CheckCircle : ImageIcon;
 
   const go = (step: number) =>
     setSelectedUrl(images[(index + step + images.length) % images.length]);
 
   const copy = () => {
+    if (!current) return;
     setCopiedUrl(current);
     copyImageToClipboard(current);
   };
 
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-md">
-      {current ? (
-        <div className="space-y-4">
-          <div className="group relative flex h-64 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50 p-4">
+    <div className="w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+      <div className="p-3">
+        {current ? (
+          <div className="group relative flex h-48 items-center justify-center overflow-hidden rounded-lg">
             <img
               src={current}
               alt={`Product image ${index + 1} of ${images.length}`}
-              className="max-h-full max-w-full object-contain transition-transform duration-500 group-hover:scale-105"
+              className="max-h-full max-w-full rounded-md object-contain transition-transform duration-300 group-hover:scale-105"
             />
 
             {images.length > 1 && (
@@ -58,38 +59,38 @@ export default function ProductImageCard({ productData, imageCopied, copyImageTo
                     type="button"
                     onClick={() => go(step)}
                     aria-label={label}
-                    className={`absolute ${side} top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-gray-700 opacity-0 shadow-md transition-all duration-200 hover:bg-white focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100`}
+                    className={`absolute ${side} top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 text-gray-700 opacity-0 shadow-sm transition-all duration-200 hover:bg-white focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-4 w-4" />
                   </button>
                 ))}
-                <div className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-1 text-xs text-white">
+                <div className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white">
                   {index + 1} / {images.length}
                 </div>
               </>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={copy}
-            className={`flex w-full items-center justify-center rounded-lg border px-4 py-3 font-medium transition-all duration-200 ${copied
-              ? 'border-green-200 bg-green-50 text-green-600'
-              : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'
-              }`}
-          >
-            <CopyIcon className="mr-2 h-5 w-5" />
-            {copied ? 'Copied!' : 'Copy High Quality Image'}
-          </button>
-        </div>
-      ) : (
-        <div className="flex h-64 flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-100 bg-gray-50/50">
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm">
-            <AlertCircle className="h-5 w-5 text-gray-400" />
+        ) : (
+          <div className="flex h-40 flex-col items-center justify-center gap-2 text-gray-500">
+            <ImageIcon className="h-6 w-6 text-gray-500" strokeWidth={1.75} />
+            <p className="text-xs font-medium text-gray-500">Product image</p>
           </div>
-          <p className="text-sm font-medium text-gray-500">No Product Image Found</p>
-        </div>
-      )}
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={copy}
+        disabled={!current}
+        className={`flex w-full items-center justify-center gap-2.5 border-t px-3.5 py-2.5 text-sm font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/25 disabled:cursor-not-allowed disabled:opacity-60 ${
+          copied
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+            : 'border-gray-200 bg-white text-gray-900 hover:bg-gray-50'
+        }`}
+      >
+        <ActionIcon className={`h-4 w-4 shrink-0 ${copied ? 'text-emerald-600' : 'text-gray-700'}`} />
+        <span>{copied ? 'Copied!' : 'Copy image'}</span>
+      </button>
     </div>
   );
 }
