@@ -332,15 +332,20 @@ export default function SidePanel() {
     );
 
     const commissionText = (() => {
-        if (!productData?.commission_rate) return null;
+        if (!productData) return null;
+        if (!productData.commission_rate) {
+            return { amount: null, rate: "", unavailable: true };
+        }
+
         const rate = parseFloat(String(productData.commission_rate).replace('%', '')) / 100;
         const price = parseFloat(String(productData.current_price || '0').replace(/[^0-9.]/g, ''));
         if (Number.isNaN(rate) || Number.isNaN(price)) {
-            return { amount: null, rate: productData.commission_rate };
+            return { amount: null, rate: productData.commission_rate, unavailable: false };
         }
         return {
             amount: `$${(price * rate).toFixed(2)}`,
             rate: productData.commission_rate,
+            unavailable: false,
         };
     })();
 

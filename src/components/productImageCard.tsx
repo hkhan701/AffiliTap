@@ -5,7 +5,7 @@ type Props = {
   productData?: { image_url?: string; alt_images?: string[] } | null;
   imageCopied: boolean;
   copyImageToClipboard: (url: string) => void;
-  commissionText?: { amount: string | null; rate: string } | null;
+  commissionText?: { amount: string | null; rate: string; unavailable?: boolean } | null;
 };
 
 const ARROWS = [
@@ -52,40 +52,51 @@ export default function ProductImageCard({
       {commissionText && (
         <div className="relative flex items-center justify-between gap-2 border-b-2 border-blue-100/70 bg-[#f2f6fc] px-3.5 py-2.5">
           <p className="text-xs text-gray-700">
-            Commission:{' '}
-            {commissionText.amount ? (
+            {commissionText.unavailable ? (
               <>
-                <span className="font-semibold text-gray-900">{commissionText.amount} per sale</span>{' '}
-                <span className="text-gray-500">({commissionText.rate}, estimate)</span>
+                Commission rate unavailable.{' '}
+                <span className="font-semibold text-gray-900">Enable Amazon SiteStripe to view it.</span>
               </>
             ) : (
-              <span className="font-semibold text-gray-900">{commissionText.rate} (estimate)</span>
+              <>
+                Commission:{' '}
+                {commissionText.amount ? (
+                  <>
+                    <span className="font-semibold text-gray-900">{commissionText.amount} per sale</span>{' '}
+                    <span className="text-gray-500">({commissionText.rate}, estimate)</span>
+                  </>
+                ) : (
+                  <span className="font-semibold text-gray-900">{commissionText.rate} (estimate)</span>
+                )}
+              </>
             )}
           </p>
-          <div
-            className="relative shrink-0"
-            onMouseEnter={() => setShowCommissionTooltip(true)}
-            onMouseLeave={() => setShowCommissionTooltip(false)}
-          >
-            <button
-              type="button"
-              aria-label="Commission estimate details"
-              onFocus={() => setShowCommissionTooltip(true)}
-              onBlur={() => setShowCommissionTooltip(false)}
-              className="flex items-center text-gray-400 transition-colors hover:text-gray-600 focus:outline-none"
+          {!commissionText.unavailable && (
+            <div
+              className="relative shrink-0"
+              onMouseEnter={() => setShowCommissionTooltip(true)}
+              onMouseLeave={() => setShowCommissionTooltip(false)}
             >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="10" strokeWidth="1.8" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 16v-4m0-4h.01" />
-              </svg>
-            </button>
-            {showCommissionTooltip && (
-              <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg bg-gray-900 px-3 py-2 text-[11px] leading-snug text-white shadow-lg">
-                Estimated from Amazon category data. Accuracy not guaranteed.
-                <div className="absolute bottom-full right-2 -mb-1 h-2 w-2 rotate-45 bg-gray-900" />
-              </div>
-            )}
-          </div>
+              <button
+                type="button"
+                aria-label="Commission estimate details"
+                onFocus={() => setShowCommissionTooltip(true)}
+                onBlur={() => setShowCommissionTooltip(false)}
+                className="flex items-center text-gray-400 transition-colors hover:text-gray-600 focus:outline-none"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="10" strokeWidth="1.8" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 16v-4m0-4h.01" />
+                </svg>
+              </button>
+              {showCommissionTooltip && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg bg-gray-900 px-3 py-2 text-[11px] leading-snug text-white shadow-lg">
+                  Estimated from Amazon category data. Accuracy not guaranteed.
+                  <div className="absolute bottom-full right-2 -mb-1 h-2 w-2 rotate-45 bg-gray-900" />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
