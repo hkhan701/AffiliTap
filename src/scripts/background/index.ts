@@ -2,10 +2,21 @@
 import { browser } from "webextension-polyfill-ts"
 import { getTrackingIds } from "@/utils/utils"
 import { browserStorage } from "@/utils/browserStorage"
-import { createDefaultTemplates } from "@/utils/template_utils"
+import { createDefaultTemplates, defaultPrompts } from "@/utils/template_utils"
 
-browser.runtime.onInstalled.addListener((): void => {
+browser.runtime.onInstalled.addListener((details): void => {
   console.log("AffiliTap is installed!")
+  if (details.reason === "install") {
+    Promise.all(
+      Object.entries(defaultPrompts).map(async ([type, prompt]) => {
+        const key = `prompt-${type}`
+        if ((await browserStorage.get<string>(key)) === undefined) {
+          await browserStorage.set(key, prompt)
+        }
+      })
+    ).catch((error) => console.error("Failed to initialize default AI prompts:", error))
+  }
+
   getTrackingIds().then((trackingIds) => {
     browserStorage.get("templates").then((templates) => {
       if (!templates) {
@@ -16,13 +27,14 @@ browser.runtime.onInstalled.addListener((): void => {
 })
 
 // Listen for product data updates from the content script
-browser.runtime.onMessage.addListener(async (message) => {
+browser.runtime.onMessage.addListener(async (message, sender) => {
   if (message.action === "SEND_PRODUCT_DATA") {
     // Notify the side panel of the updated product data
     try {
       await browser.runtime.sendMessage({
         action: "UPDATE_PRODUCT_DATA",
         data: message.data,
+        tabId: sender.tab?.id,
       })
     } catch (error) {
       // console.log("Failed to send product data. Side panel not open.");

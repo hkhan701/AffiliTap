@@ -52,26 +52,34 @@ export default function SidePanel() {
 
     const handleClosePopup = () => setIsPopupOpen(false);
 
+    const applyStoredTemplates = (storedTemplates: Template[] | string | undefined) => {
+        const templatesData: Template[] = typeof storedTemplates === 'string'
+            ? JSON.parse(storedTemplates)
+            : storedTemplates || [];
+        const updatedTemplates = templatesData.map(template => ({
+            ...template,
+            linkType: template.linkType || 'amazon'
+        }));
+
+        setTemplates(updatedTemplates);
+        setSelectedTemplate(current =>
+            updatedTemplates.some(template => template.id === current)
+                ? current
+                : (updatedTemplates.find(template => template.isDefault) || updatedTemplates[0])?.id || ''
+        );
+
+        return updatedTemplates;
+    };
+
     const fetchTemplates = async () => {
         const storedTemplates = await browserStorage.get<Template[] | string>('templates');
         if (storedTemplates) {
-            const templatesData: Template[] = typeof storedTemplates === 'string'
-                ? JSON.parse(storedTemplates)
-                : storedTemplates;
-            // Ensure all templates have a linkType (default to 'amazon' for backward compatibility)
-            const updatedTemplates = templatesData.map(template => ({
-                ...template,
-                linkType: template.linkType || 'amazon'
-            }));
-            setTemplates(updatedTemplates);
+            const updatedTemplates = applyStoredTemplates(storedTemplates);
 
             // Save the updated templates back to storage
             await browserStorage.set('templates', updatedTemplates);
-
-            const defaultTemplate = updatedTemplates.find(t => t.isDefault) || updatedTemplates[0];
-            if (defaultTemplate) {
-                setSelectedTemplate(defaultTemplate.id);
-            }
+        } else {
+            applyStoredTemplates(undefined);
         }
     };
 
@@ -93,26 +101,32 @@ export default function SidePanel() {
 
         if (activeTab?.id) {
             try {
-                // Send a message to the content script to get product data
-                const response = await browser.tabs.sendMessage(activeTab.id, { action: "REQUEST_PRODUCT_DATA" });
-                if (browser.runtime.lastError) {
-                    // console.log("Failed to fetch product data:", browser.runtime.lastError);
-                } else {
-                    setProductData(response.data);
-                }
+                await browser.tabs.sendMessage(activeTab.id, { action: "REQUEST_PRODUCT_DATA" });
             } catch (error) {
                 // console.log("Error fetching product data:", error);
             }
         }
     };
 
-    const handleProductDataUpdate = ({ action, data }: { action: string; data: any; }) => {
+    const handleProductDataUpdate = async ({ action, data, tabId }: { action: string; data: any; tabId?: number }) => {
         if (action === "UPDATE_PRODUCT_DATA") {
-            setProductData(data);
+            const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+            if (activeTab?.id === tabId) {
+                setProductData(data);
+            }
         }
     };
 
     useEffect(() => {
+        // Listen before requesting data so the active tab's response is not missed.
+        browser.runtime.onMessage.addListener(handleProductDataUpdate);
+        const handleStorageChanged: Parameters<typeof browser.storage.onChanged.addListener>[0] =
+            (changes, areaName) => {
+                if (areaName === 'local' && changes.templates) {
+                    applyStoredTemplates(changes.templates.newValue as Template[] | string | undefined);
+                }
+            };
+        browser.storage.onChanged.addListener(handleStorageChanged);
         fetchProductData();
         fetchTemplates();
         getTrackingIds().then((ids) => {
@@ -121,10 +135,9 @@ export default function SidePanel() {
             checkAllLinkServicesAuth(normalizedIds.length, normalizedIds[0]).then(setLinkStatuses);
         });
 
-        // Listen for product data updates from the background script
-        browser.runtime.onMessage.addListener(handleProductDataUpdate);
         return () => {
             browser.runtime.onMessage.removeListener(handleProductDataUpdate);
+            browser.storage.onChanged.removeListener(handleStorageChanged);
         };
     }, []);
 
@@ -198,9 +211,7 @@ export default function SidePanel() {
         if (!productData) return "";
 
         const currentTemplate = templates.find(t => t.id === selectedTemplate);
-        const tabs = await browser.tabs.query({ active: true, currentWindow: true });
-        const currentUrl = tabs[0]?.url || '';
-        const amz_link = await getLinkByType(currentUrl, currentTemplate?.linkType || 'amazon', currentTemplate?.trackingId);
+        const amz_link = await getLinkByType(productData.product_url || '', currentTemplate?.linkType || 'amazon', currentTemplate?.trackingId);
         const limitedTitle = overrideTitle ? overrideTitle : shortenProductName(productData.product_name, currentTemplate?.titleWordLimit);
 
         // Define placeholder replacements
@@ -301,9 +312,7 @@ export default function SidePanel() {
         try {
             // Get the affiliate link like in generatePreviewText
             const currentTemplate = templates.find(t => t.id === selectedTemplate);
-            const tabs = await browser.tabs.query({ active: true, currentWindow: true });
-            const currentUrl = tabs[0]?.url || '';
-            const affiliate_link = await getLinkByType(currentUrl, currentTemplate?.linkType || 'amazon', currentTemplate?.trackingId);
+            const affiliate_link = await getLinkByType(productData.product_url || '', currentTemplate?.linkType || 'amazon', currentTemplate?.trackingId);
 
             // Modify product data by removing dynamic fields and adding affiliate link
             const modifiedProductData = {

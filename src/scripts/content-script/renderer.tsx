@@ -347,6 +347,7 @@ function App() {
 
     // Return structured data
     const productData = {
+      product_url: window.location.href,
       product_name: data.product_name,
       current_price: current_price,
       list_price: list_price,

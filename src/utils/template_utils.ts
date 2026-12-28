@@ -26,7 +26,7 @@ export const createDefaultTemplates = (trackingId = ''): Template[] => [
     {
         id: 'starter-price-drop',
         name: 'Price Drop',
-        content: '📉 Price drop\n{product_name}\nWas {list_price}. Now {current_price}.\n{if:discount_percentage}Save {discount_percentage}%{/if}\n#ad\n{amz_link}',
+        content: '📉 Price drop\n{product_name}\nWas ${list_price}. Now ${current_price}.\n{if:discount_percentage}Save {discount_percentage}%{/if}\n#ad\n{amz_link}',
         titleWordLimit: 10,
         trackingId,
         isDefault: false,
