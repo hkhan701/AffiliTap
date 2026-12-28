@@ -1,6 +1,13 @@
 import { browser } from "webextension-polyfill-ts"
 import { getPage } from "@/utils/urls"
 import { browserStorage } from "./browserStorage"
+import {
+  isAuthErrorMessage,
+  saveLinkServiceStatus,
+  type LinkType,
+} from "./linkServices"
+
+export type { LinkType }
 
 /**
  * Converts a JPEG image URL to a PNG data URL.
@@ -395,31 +402,90 @@ const generateUniqueId = (trackingId?: string): string => {
   return uniqueId;
 };
 
-export type LinkType = 'amazon' | 'posttap' | 'joylink' | 'geniuslink' | 'linktwin';
+export interface LinkResolutionResult {
+  link: string;
+  error: string;
+  authError: boolean;
+}
 
-export const getLinkByType = async (url: string, linkType: LinkType = 'amazon', trackingId?: string): Promise<string> => {
-  url = removeTagFromUrl(url);
+interface FetchLinkResult {
+  link: string;
+  error: string;
+  authError: boolean;
+}
+
+const stripHtmlTags = (value: string): string =>
+  value.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<[^>]+>/g, "").trim();
+
+export const resolveLinkByType = async (
+  url: string,
+  linkType: LinkType = 'amazon',
+  trackingId?: string
+): Promise<LinkResolutionResult> => {
+  const cleanUrl = removeTagFromUrl(url);
+
   switch (linkType) {
-    case 'posttap':
-      const postTapResult = await fetchPostTapLink(await getShortUrl(trackingId || ''));
-      return postTapResult.link || url;
-    case 'joylink':
-      const joyLinkResult = await fetchJoyLink(url);
-      return joyLinkResult.link || url;
-    case 'geniuslink':
-      const geniusResult = await fetchGeniusLink(url, trackingId || "");
-      return geniusResult.link || url;
-    case 'linktwin':
-      const linkTwinResult = await fetchLinkTwinLink(url);
-      return linkTwinResult.link || url;
+    case 'posttap': {
+      const shortUrl = await getShortUrl(trackingId || '');
+      if (!shortUrl) {
+        return {
+          link: cleanUrl,
+          error: 'Could not create an Amazon short link for PostTap. Make sure you are signed in to Amazon Associates.',
+          authError: false,
+        };
+      }
+      const postTapResult = await fetchPostTapLink(shortUrl);
+      return {
+        link: postTapResult.link || cleanUrl,
+        error: postTapResult.error,
+        authError: postTapResult.authError,
+      };
+    }
+    case 'joylink': {
+      const joyLinkResult = await fetchJoyLink(cleanUrl);
+      return {
+        link: joyLinkResult.link || cleanUrl,
+        error: joyLinkResult.error,
+        authError: joyLinkResult.authError,
+      };
+    }
+    case 'geniuslink': {
+      const geniusResult = await fetchGeniusLink(cleanUrl, trackingId || "");
+      return {
+        link: geniusResult.link || cleanUrl,
+        error: geniusResult.error,
+        authError: geniusResult.authError,
+      };
+    }
+    case 'linktwin': {
+      const linkTwinResult = await fetchLinkTwinLink(cleanUrl);
+      return {
+        link: linkTwinResult.link || cleanUrl,
+        error: linkTwinResult.error,
+        authError: linkTwinResult.authError,
+      };
+    }
     case 'amazon':
-      return await getShortUrl(trackingId || '');
-    default:
-      return await getShortUrl(trackingId || '');
+    default: {
+      const shortUrl = await getShortUrl(trackingId || '');
+      if (!shortUrl) {
+        return {
+          link: cleanUrl,
+          error: 'Could not create an Amazon short link. Make sure you are signed in to Amazon Associates.',
+          authError: true,
+        };
+      }
+      return { link: shortUrl, error: '', authError: false };
+    }
   }
 };
 
-async function fetchJoyLink(url: string): Promise<{ link: string; error: string }> {
+export const getLinkByType = async (url: string, linkType: LinkType = 'amazon', trackingId?: string): Promise<string> => {
+  const result = await resolveLinkByType(url, linkType, trackingId);
+  return result.link;
+};
+
+async function fetchJoyLink(url: string): Promise<FetchLinkResult> {
   try {
     const response = await fetch('https://joylink.io/api/private/link/create-link', {
       method: 'POST',
@@ -431,19 +497,48 @@ async function fetchJoyLink(url: string): Promise<{ link: string; error: string 
       body: JSON.stringify({ destination: url }),
     });
 
-    if (response.status === 307) {
-      throw new Error('Redirected. Login required.');
+    if (
+      response.type === 'opaqueredirect' ||
+      response.status === 307 ||
+      response.status === 302 ||
+      response.status === 401 ||
+      response.status === 403 ||
+      (response.redirected && /\/login/i.test(response.url))
+    ) {
+      const error = 'You are not logged in to JoyLink. Log in to generate JoyLink links.';
+      await saveLinkServiceStatus('joylink', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      const error = 'JoyLink returned an unexpected response. Log in to JoyLink and try again.';
+      await saveLinkServiceStatus('joylink', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
     }
 
     const data = await response.json();
-    return { link: data?.url || '', error: '' };
+    if (!response.ok || !data?.url) {
+      const errorMsg = stripHtmlTags(data?.error || data?.message || 'Failed to create JoyLink link.');
+      const authError = isAuthErrorMessage(errorMsg);
+      if (authError) {
+        await saveLinkServiceStatus('joylink', { state: 'logged_out', message: errorMsg });
+      }
+      return { link: '', error: errorMsg, authError };
+    }
+
+    await saveLinkServiceStatus('joylink', {
+      state: 'connected',
+      message: 'Signed in and ready to create JoyLink links.',
+    });
+    return { link: data.url, error: '', authError: false };
   } catch (err: any) {
     console.error('JoyLink error:', err);
-    return { link: '', error: err.message || 'Unknown error' };
+    return { link: '', error: err?.message || 'Could not reach JoyLink.', authError: false };
   }
 }
 
-async function fetchPostTapLink(url: string): Promise<{ link: string; error: string }> {
+async function fetchPostTapLink(url: string): Promise<FetchLinkResult> {
   try {
     const validateRes = await fetch('https://creators.posttap.com/api/validate-url', {
       method: 'POST',
@@ -455,9 +550,31 @@ async function fetchPostTapLink(url: string): Promise<{ link: string; error: str
       body: JSON.stringify({ url }),
     });
 
+    if (
+      validateRes.status === 401 ||
+      validateRes.status === 403 ||
+      (validateRes.redirected && /login|signin/i.test(validateRes.url))
+    ) {
+      const error = 'You are not logged in to PostTap. Log in to generate PostTap links.';
+      await saveLinkServiceStatus('posttap', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
+    const validateType = validateRes.headers.get('content-type') || '';
+    if (!validateType.includes('application/json')) {
+      const error = 'PostTap returned an unexpected response. Log in to PostTap and try again.';
+      await saveLinkServiceStatus('posttap', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
     const validateData = await validateRes.json();
     if (validateData?.meta?.status !== 'ok') {
-      throw new Error(validateData?.error?.message || 'Validation failed');
+      const errorMsg = stripHtmlTags(validateData?.error?.message || 'PostTap could not validate this URL.');
+      const authError = isAuthErrorMessage(errorMsg);
+      if (authError) {
+        await saveLinkServiceStatus('posttap', { state: 'logged_out', message: errorMsg });
+      }
+      return { link: '', error: errorMsg, authError };
     }
 
     const shortName = generateUniqueName(8);
@@ -471,19 +588,45 @@ async function fetchPostTapLink(url: string): Promise<{ link: string; error: str
       body: JSON.stringify({ name: shortName, url, tags: [] }),
     });
 
-    const createData = await createRes.json();
-    if (!createRes.ok) {
-      throw new Error(createData?.error?.message || 'Link creation failed');
+    if (
+      createRes.status === 401 ||
+      createRes.status === 403 ||
+      (createRes.redirected && /login|signin/i.test(createRes.url))
+    ) {
+      const error = 'You are not logged in to PostTap. Log in to generate PostTap links.';
+      await saveLinkServiceStatus('posttap', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
     }
 
-    return { link: createData?.object?.shortlink || '', error: '' };
+    const createType = createRes.headers.get('content-type') || '';
+    if (!createType.includes('application/json')) {
+      const error = 'PostTap returned an unexpected response. Log in to PostTap and try again.';
+      await saveLinkServiceStatus('posttap', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
+    const createData = await createRes.json();
+    if (!createRes.ok || !createData?.object?.shortlink) {
+      const errorMsg = stripHtmlTags(createData?.error?.message || 'PostTap link creation failed.');
+      const authError = isAuthErrorMessage(errorMsg);
+      if (authError) {
+        await saveLinkServiceStatus('posttap', { state: 'logged_out', message: errorMsg });
+      }
+      return { link: '', error: errorMsg, authError };
+    }
+
+    await saveLinkServiceStatus('posttap', {
+      state: 'connected',
+      message: 'Signed in and ready to create PostTap links.',
+    });
+    return { link: createData.object.shortlink, error: '', authError: false };
   } catch (err: any) {
     console.error('PostTap error:', err);
-    return { link: '', error: err.message || 'Unknown error' };
+    return { link: '', error: err?.message || 'Could not reach PostTap.', authError: false };
   }
 }
 
-async function fetchGeniusLink(url: string, groupId: string) {
+async function fetchGeniusLink(url: string, groupId: string): Promise<FetchLinkResult> {
   try {
     const params = new URLSearchParams();
     params.append("url", url);
@@ -515,18 +658,46 @@ async function fetchGeniusLink(url: string, groupId: string) {
       body: params.toString(),
     });
 
-    if (!res.ok) throw new Error("Failed to generate GeniusLink");
+    if (
+      res.status === 401 ||
+      res.status === 403 ||
+      (res.redirected && /login|signin/i.test(res.url))
+    ) {
+      const error = 'You are not logged in to GeniusLink. Log in to generate GeniusLink links.';
+      await saveLinkServiceStatus('geniuslink', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      const error = 'You are not logged in to GeniusLink. Log in and try again.';
+      await saveLinkServiceStatus('geniuslink', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
+    if (!res.ok) {
+      return { link: "", error: "Failed to generate GeniusLink.", authError: false };
+    }
 
     const data = await res.json();
-    const link = `https://${data.linkResponses?.[0]?.domain}/${data.linkResponses?.[0]?.code}`;
-    return { link, error: "" };
-  } catch (err) {
+    const domain = data?.linkResponses?.[0]?.domain;
+    const code = data?.linkResponses?.[0]?.code;
+    if (!domain || !code) {
+      return { link: "", error: "GeniusLink did not return a link. Check your GeniusLink session.", authError: false };
+    }
+
+    await saveLinkServiceStatus('geniuslink', {
+      state: 'connected',
+      message: 'Signed in and ready to create GeniusLink links.',
+    });
+    return { link: `https://${domain}/${code}`, error: "", authError: false };
+  } catch (err: any) {
     console.error("GeniusLink error:", err);
-    return { link: "", error: err.message || "Unknown error" };
+    return { link: "", error: err?.message || "Could not reach GeniusLink.", authError: false };
   }
 }
 
-async function fetchLinkTwinLink(url: string): Promise<{ link: string; error: string }> {
+async function fetchLinkTwinLink(url: string): Promise<FetchLinkResult> {
   try {
     // Create FormData with the required fields
     const formData = new FormData();
@@ -543,25 +714,67 @@ async function fetchLinkTwinLink(url: string): Promise<{ link: string; error: st
       body: formData,
     });
 
+    if (
+      response.status === 401 ||
+      response.status === 403 ||
+      (response.redirected && /login|signin/i.test(response.url))
+    ) {
+      const error = 'You are not logged in to LinkTwin. Log in to generate LinkTwin links.';
+      await saveLinkServiceStatus('linktwin', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      const error = 'LinkTwin returned an unexpected response. Log in to LinkTwin and try again.';
+      await saveLinkServiceStatus('linktwin', { state: 'logged_out', message: error });
+      return { link: '', error, authError: true };
+    }
+
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      return { link: '', error: `LinkTwin error (${response.status}).`, authError: false };
     }
 
     const data = await response.json();
 
     if (data.error) {
-      throw new Error(data.message || 'LinkTwin API returned an error');
+      const cleanMessage = stripHtmlTags(data.message || 'LinkTwin API returned an error.');
+      const authError = isAuthErrorMessage(cleanMessage);
+      if (authError) {
+        await saveLinkServiceStatus('linktwin', {
+          state: 'logged_out',
+          message: 'You are not logged in to LinkTwin. Log in to generate LinkTwin links.',
+        });
+      }
+      return {
+        link: '',
+        error: authError
+          ? 'You are not logged in to LinkTwin. Log in to generate LinkTwin links.'
+          : cleanMessage,
+        authError,
+      };
     }
 
+    const shortUrl = data.data?.shorturl || '';
+    if (!shortUrl) {
+      return { link: '', error: 'LinkTwin did not return a short link.', authError: false };
+    }
+
+    await saveLinkServiceStatus('linktwin', {
+      state: 'connected',
+      message: 'Signed in and ready to create LinkTwin links.',
+    });
     return {
-      link: data.data?.shorturl || '',
-      error: ''
+      link: shortUrl,
+      error: '',
+      authError: false,
     };
   } catch (err: any) {
     console.error('LinkTwin error:', err);
     return {
       link: '',
-      error: err.message || 'Unknown error'
+      error: err?.message || 'Could not reach LinkTwin.',
+      authError: false,
     };
   }
 }

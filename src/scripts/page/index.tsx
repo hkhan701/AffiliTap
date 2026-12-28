@@ -1,16 +1,24 @@
 import { createRoot } from "react-dom/client";
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { browserStorage } from "@/utils/browserStorage";
-import { getTrackingIds } from "@/utils/utils";
+import { getTrackingIds, type LinkType } from "@/utils/utils";
+import {
+  INITIAL_LINK_AUTH_STATUSES,
+  LINK_SERVICES,
+  checkAllLinkServicesAuth,
+  type LinkAuthStatus,
+} from "@/utils/linkServices";
 
 import ConfirmModal from '../../components/confirmModal';
+import Dropdown, { type DropdownOption } from '../../components/dropdown';
 import Footer from "../../components/footer";
 import InfoPopup from '../../components/infoPopup';
+import LinkStatusBadge from "../../components/linkStatusBadge";
 import Placeholders from "../../components/placeholders";
 
 import {
-  ChevronDown,
+  ExternalLink,
   FileText,
   Globe,
   Link,
@@ -25,17 +33,25 @@ import {
 } from 'lucide-react';
 // @ts-ignore
 import logo from 'src/assets/images/logo.svg'
+// @ts-ignore -- CSS is bundled at runtime and has no TypeScript module declaration.
 import "../../globals.css"
-import DealsPromotionCard from "../../components/dealsPromotionCard";
 import LinkTypeNotice from "./linktype-notice";
-import { LinkType } from "@/utils/utils";
 import { Template } from "@/utils/template_utils";
 import PromptEditor from "./prompt-editor";
 import FacebookGroupInvitationCard from "@/components/facebookGroupInvitationCard";
 
+interface TrackingIdOption {
+  id: string;
+  country: string;
+}
 
 export default function Page() {
-  const [trackingIds, setTrackingIds] = useState([])
+  const [trackingIds, setTrackingIds] = useState<TrackingIdOption[]>([])
+  const [linkStatuses, setLinkStatuses] = useState<Record<LinkType, LinkAuthStatus>>(
+    INITIAL_LINK_AUTH_STATUSES
+  )
+  const [isRefreshingStatuses, setIsRefreshingStatuses] = useState(false)
+  const lastCheckAtRef = useRef(0)
   const defaultContent = '🎉 Limited Time Offer! 🎉\n{product_name}\n\n{discount_percentage} OFF!\nSave an extra ${coupon_$} with clip on coupon\n#ad\n{amz_link}'
   const defaultTemplate = {
     id: "default",
@@ -124,7 +140,7 @@ export default function Page() {
     setIsPopupOpen(true)
   }
 
-  const updateActiveTemplate = (updates) => {
+  const updateActiveTemplate = (updates: Partial<Template>) => {
     setTemplates(templates.map(template =>
       template.id === activeTemplateId
         ? { ...template, ...updates }
@@ -175,10 +191,87 @@ export default function Page() {
     }
   }
 
+  const refreshLinkStatuses = useCallback(async (knownTrackingIds?: TrackingIdOption[]) => {
+    setIsRefreshingStatuses(true)
+    lastCheckAtRef.current = Date.now()
+    try {
+      const ids =
+        knownTrackingIds ??
+        (await getTrackingIds()).map(({ id, country }) => ({
+          id: String(id),
+          country,
+        }))
+      if (!knownTrackingIds) {
+        setTrackingIds(ids)
+      }
+      const statuses = await checkAllLinkServicesAuth(ids.length, ids[0])
+      setLinkStatuses(statuses)
+    } finally {
+      setIsRefreshingStatuses(false)
+    }
+  }, [])
+
   useEffect(() => {
     fetchTemplates()
-    getTrackingIds().then((ids) => setTrackingIds(ids));
-  }, [])
+    refreshLinkStatuses()
+  }, [refreshLinkStatuses])
+
+  useEffect(() => {
+    const handleFocus = () => {
+      // Re-check automatically when returning from logging in on another tab
+      if (Date.now() - lastCheckAtRef.current > 3000) {
+        refreshLinkStatuses()
+      }
+    }
+    window.addEventListener('focus', handleFocus)
+    return () => window.removeEventListener('focus', handleFocus)
+  }, [refreshLinkStatuses])
+
+  const templateDropdownOptions: DropdownOption[] = templates.map((template) => ({
+    value: template.id,
+    label: template.name,
+    badge: template.isDefault ? (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+        <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+        Default
+      </span>
+    ) : undefined,
+  }))
+
+  const trackingDropdownOptions: DropdownOption[] = trackingIds.map(({ id, country }) => ({
+    value: id,
+    label: id,
+    badge: (
+      <span className="inline-flex items-center rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
+        {country}
+      </span>
+    ),
+  }))
+
+  const activeLinkType = (activeTemplate.linkType || 'amazon') as LinkType
+
+  const linkTypeDropdownOptions: DropdownOption[] = LINK_SERVICES.map((service) => {
+    const status = linkStatuses[service.id] || { state: 'unverified' as const }
+    return {
+      value: service.id,
+      label: service.label,
+      badge: <LinkStatusBadge state={status.state} />,
+      action:
+        status.state === 'logged_out' ? (
+          <a
+            href={service.loginUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 transition-colors"
+          >
+            Log in
+            <ExternalLink className="h-2.5 w-2.5" />
+          </a>
+        ) : undefined,
+    }
+  })
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-100 relative">
@@ -276,28 +369,18 @@ export default function Page() {
                     </div>
 
                     {/* Template Selector Dropdown */}
-                    <div className="flex-1 min-w-0 max-w-xl relative">
-                      <div className="relative">
-                        <select
-                          value={activeTemplateId}
-                          onChange={(e) => setActiveTemplateId(e.target.value)}
-                          className="w-full pl-4 pr-10 py-2.5 appearance-none bg-white border border-blue-200 rounded-lg shadow-sm 
-                          focus:ring-2 focus:ring-blue-500 focus:border-transparent
-                          disabled:bg-gray-50 disabled:text-gray-400 disabled:border-gray-200
-                          text-gray-900 transition-all"
-                        >
-                          {templates.map(template => (
-                            <option key={template.id} value={template.id} className="py-1">
-                              {template?.name}
-                              {template?.isDefault ? ' (Default)' : ''}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          size={18}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-                        />
-                      </div>
+                    <div className="flex-1 min-w-0 max-w-xl">
+                      <Dropdown
+                        fullWidth
+                        ariaLabel="Select template to edit"
+                        value={activeTemplateId}
+                        placeholder="Select a template"
+                        onChange={(value) => setActiveTemplateId(value)}
+                        options={templateDropdownOptions}
+                        triggerClassName="px-4 py-2.5 bg-white border border-blue-200 rounded-lg shadow-sm text-sm font-medium text-gray-900 hover:border-blue-300"
+                        chevronClassName="ml-2 h-4 w-4 text-gray-500"
+                        optionClassName="text-sm py-2.5 px-3"
+                      />
                     </div>
 
                     {/* Set Default Button */}
@@ -392,17 +475,21 @@ export default function Page() {
                         <Globe size={16} className="mr-2" />
                         Tracking ID
                       </label>
-                      <select
+                      <Dropdown
+                        fullWidth
+                        ariaLabel="Tracking ID"
                         value={activeTemplate.trackingId}
-                        onChange={(e) => updateActiveTemplate({ trackingId: e.target.value })}
-                        className="w-full p-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 bg-white transition-all"
-                      >
-                        {trackingIds.map(({ id, country }) => (
-                          <option key={`${id}-${country}`} value={id}>
-                            {id} ({country})
-                          </option>
-                        ))}
-                      </select>
+                        placeholder={
+                          isRefreshingStatuses && trackingIds.length === 0
+                            ? 'Loading tracking IDs...'
+                            : 'No tracking IDs found'
+                        }
+                        onChange={(value) => updateActiveTemplate({ trackingId: value })}
+                        options={trackingDropdownOptions}
+                        triggerClassName="p-2.5 px-3 border border-gray-200 rounded-lg bg-white text-sm text-gray-900 hover:border-blue-300"
+                        chevronClassName="ml-2 h-4 w-4 text-gray-500"
+                        optionClassName="text-sm py-2 px-3"
+                      />
                       <p className="text-xs text-gray-500 mt-1">Country codes are shown next to each tracking ID</p>
                     </div>
 
@@ -428,24 +515,26 @@ export default function Page() {
                         <Link size={16} className="mr-2" />
                         Link Generation Type
                       </label>
-                      <select
-                        value={activeTemplate.linkType || 'amazon'}
-                        onChange={(e) => updateActiveTemplate({ linkType: e.target.value })}
-                        className="w-full p-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 bg-white transition-all"
-                      >
-                        <option value="amazon">Amazon Short Link</option>
-                        <option value="posttap">PostTap</option>
-                        <option value="joylink">JoyLink</option>
-                        <option value="geniuslink">GeniusLink</option>
-                        <option value="linktwin">LinkTwin</option>
-                      </select>
+                      <Dropdown
+                        fullWidth
+                        ariaLabel="Link Generation Type"
+                        value={activeLinkType}
+                        onChange={(value) => updateActiveTemplate({ linkType: value as LinkType })}
+                        options={linkTypeDropdownOptions}
+                        triggerClassName="p-2.5 px-3 border border-gray-200 rounded-lg bg-white text-sm font-medium text-gray-900 hover:border-blue-300"
+                        chevronClassName="ml-2 h-4 w-4 text-gray-500"
+                        optionClassName="text-sm py-2.5 px-3"
+                      />
                       <p className="text-xs text-gray-500 mt-1">Choose how affiliate links will be generated for this template</p>
                     </div>
 
-                    {/* Login Notice for Deep Linkers */}
-                    {activeTemplate.linkType && activeTemplate.linkType !== 'amazon' && (
-                      <LinkTypeNotice linkType={activeTemplate.linkType as LinkType} />
-                    )}
+                    {/* Login Status Notice */}
+                    <LinkTypeNotice
+                      linkType={activeLinkType}
+                      status={linkStatuses[activeLinkType] || { state: 'unverified' }}
+                      onRefresh={() => refreshLinkStatuses()}
+                      isRefreshing={isRefreshingStatuses}
+                    />
                   </div>
 
                   {/* Action Buttons */}

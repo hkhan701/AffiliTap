@@ -8,6 +8,21 @@ import "../../globals.css"
 const containerId = "chrome-extension-boilerplate-container-id"
 const containerClassName = "chrome-extension-boilerplate-container-class"
 const tag = "chrome-extension-boilerplate-container"
+const amazonDomains = ["amazon.ca", "amazon.com", "amazon.co.uk"]
+const productPathPatterns = [
+  /^\/(?:[^/]+\/)?dp\/[A-Z0-9]{10}(?:\/|$)/i,
+  /^\/gp\/product\/[A-Z0-9]{10}(?:\/|$)/i,
+  /^\/gp\/aw\/d\/[A-Z0-9]{10}(?:\/|$)/i,
+]
+
+const isAmazonProductPage = (): boolean => {
+  const { hostname, pathname } = window.location
+  const isAmazonDomain = amazonDomains.some(
+    (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
+  )
+
+  return isAmazonDomain && productPathPatterns.some((pattern) => pattern.test(pathname))
+}
 
 type Selectors = {
   [key: string]: string[];
@@ -254,6 +269,9 @@ function App() {
   };
 
   const getProductData = () => {
+    if (!isAmazonProductPage()) {
+      return null
+    }
 
     // Populate data object using selectors
     for (const [key, selectorList] of Object.entries(selectors)) {
@@ -342,37 +360,30 @@ function App() {
       commission_rate: data.commission_rate
     };
 
-    return productData;
+    return productData.product_name ? productData : null;
   };
 
   // Please remove default_popup from manifest.json
   // And you can enable this code to open to communicate with content
   useEffect(() => {
-
-    const initialData = getProductData();
-    if (initialData.product_name) {
+    const publishProductData = () => {
       try {
-        browser.runtime.sendMessage({ action: "SEND_PRODUCT_DATA", data: initialData });
+        browser.runtime.sendMessage({ action: "SEND_PRODUCT_DATA", data: getProductData() });
       }
-      catch (error) {
+      catch {
         console.log("Unable to send product data, side panel not open");
       }
-    }
+    };
 
     // Listen for messages from the background script to retrieve product data on demand
-    browser.runtime.onMessage.addListener((message) => {
+    const handleMessage = (message) => {
       if (message.action === "REQUEST_PRODUCT_DATA") {
-        try {
-          const data = getProductData();
-          if (data) {
-            browser.runtime.sendMessage({ action: "SEND_PRODUCT_DATA", data });
-          }
-        } catch (error) {
-          console.log("Unable to send product data, side panel not open");
-        }
+        publishProductData();
       }
-    });
+    };
 
+    browser.runtime.onMessage.addListener(handleMessage);
+    publishProductData();
   }, []);
 
   return (<></>);

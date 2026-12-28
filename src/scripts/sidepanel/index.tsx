@@ -13,6 +13,7 @@ import HelpCard from "@/components/helpCard";
 import ProductImageCard from "@/components/productImageCard";
 import Dropdown from "@/components/dropdown";
 
+// @ts-ignore -- CSS is loaded by the extension bundler, not TypeScript.
 import "../../globals.css";
 
 const LINK_TYPE_OPTIONS: { value: LinkType; label: string }[] = [
@@ -33,6 +34,7 @@ export default function SidePanel() {
     const [templates, setTemplates] = useState<Template[]>([]);
     const [selectedTemplate, setSelectedTemplate] = useState<string>("");
     const [trackingIds, setTrackingIds] = useState<{ id: string; country: string }[]>([]);
+    const [shortTitleCache, setShortTitleCache] = useState<{ productName: string; title: string } | null>(null);
     const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
     const [isGeneratingPost, setIsGeneratingPost] = useState(false);
     const [aiError, setAiError] = useState<string | null>(null);
@@ -40,6 +42,10 @@ export default function SidePanel() {
     const [previewText, setPreviewText] = useState<string>("");
     const [showCommissionTooltip, setShowCommissionTooltip] = useState(false);
     const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+    const cachedShortTitle =
+        shortTitleCache && shortTitleCache.productName === productData?.product_name
+            ? shortTitleCache.title
+            : undefined;
 
     const handleClosePopup = () => setIsPopupOpen(false);
 
@@ -97,8 +103,11 @@ export default function SidePanel() {
         }
     };
 
-    const handleProductDataUpdate = ({ action, data }: { action: string; data: any; }) =>
-        action === "UPDATE_PRODUCT_DATA" && setProductData(data);
+    const handleProductDataUpdate = ({ action, data }: { action: string; data: any; }) => {
+        if (action === "UPDATE_PRODUCT_DATA") {
+            setProductData(data);
+        }
+    };
 
     useEffect(() => {
         fetchProductData();
@@ -126,12 +135,12 @@ export default function SidePanel() {
         if (templates.length > 0) {
             setIsLoadingPreview(true);
             const selectedTemplateContent = templates.find(t => t.id === selectedTemplate)?.content || "";
-            generatePreviewText(selectedTemplateContent).then((previewText) => {
+            generatePreviewText(selectedTemplateContent, cachedShortTitle).then((previewText) => {
                 setPreviewText(previewText);
                 setIsLoadingPreview(false);
             });
         }
-    }, [productData, selectedTemplate, templates]);
+    }, [productData, selectedTemplate, templates, cachedShortTitle]);
 
     function processTemplate(template: string, replacements: { [key: string]: string | undefined }): string {
         // Function to handle {if:key}...{/if} blocks
@@ -265,10 +274,10 @@ export default function SidePanel() {
             if (!result || !result.short_title) throw new Error("No title returned");
 
             setRemainingUsage(result.remaining);
-
-            const selectedTemplateContent = templates.find(t => t.id === selectedTemplate)?.content || "";
-            const newPreview = await generatePreviewText(selectedTemplateContent, result.short_title);
-            setPreviewText(newPreview);
+            setShortTitleCache({
+                productName: productData.product_name,
+                title: result.short_title,
+            });
         } catch (error) {
             setAiError(error instanceof Error ? error.message : "Failed to generate title");
         } finally {

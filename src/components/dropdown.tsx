@@ -4,6 +4,9 @@ import { Check, ChevronDown } from 'lucide-react';
 export interface DropdownOption {
   value: string;
   label: string;
+  badge?: React.ReactNode;
+  description?: string;
+  action?: React.ReactNode;
 }
 
 interface DropdownProps {
@@ -152,6 +155,9 @@ export default function Dropdown({
         <span className="flex min-w-0 items-center gap-1.5">
           {leadingIcon && <span className="flex shrink-0 items-center">{leadingIcon}</span>}
           <span className="truncate">{selectedOption ? selectedOption.label : placeholder}</span>
+          {selectedOption?.badge && (
+            <span className="flex shrink-0 items-center">{selectedOption.badge}</span>
+          )}
         </span>
         <ChevronDown
           className={`shrink-0 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''} ${chevronClassName}`}
@@ -175,7 +181,7 @@ export default function Dropdown({
 
             return (
               <li
-                key={option.value}
+                key={`${option.value}-${index}`}
                 role="option"
                 aria-selected={isSelected}
                 onMouseEnter={() => setHighlightedIndex(index)}
@@ -189,8 +195,19 @@ export default function Dropdown({
                       : 'font-medium text-gray-700 hover:bg-gray-100'
                 }`}
               >
-                <span className="truncate">{option.label}</span>
-                {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate">{option.label}</span>
+                  {option.description && (
+                    <span className="truncate text-[11px] font-normal text-gray-500">
+                      {option.description}
+                    </span>
+                  )}
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {option.badge}
+                  {option.action}
+                  {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                </span>
               </li>
             );
           })}
