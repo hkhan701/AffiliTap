@@ -7,7 +7,7 @@ browser.runtime.onInstalled.addListener((): void => {
   console.log("AffiliTap is installed!")
   // Add default template data
   const defaultContent =
-    "🎉 Limited Time Offer! 🎉\n{product_name}\n\n{discount_percentage}% OFF!\nSave an extra ${coupon_$} with clip on coupon\n#ad\n{amz_link}"
+    "🎉 Limited Time Offer! 🎉\n{product_name}\n\n{if:discount_percentage}{discount_percentage}% OFF!{/if}\n{if:coupon_$}Save an extra ${coupon_$} with clip on coupon{/if}\n#ad\n{amz_link}"
   getTrackingIds().then((trackingIds) => {
     const defaultTemplate = {
       id: "default",

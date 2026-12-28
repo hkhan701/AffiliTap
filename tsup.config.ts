@@ -50,8 +50,12 @@ export default defineConfig({
     copy({
       assets: [
         {
-          from: ["./src/assets/**/*"],
-          to: ["./assets"],
+          from: "./src/assets/images/icon-16.png",
+          to: "./assets/images/icon-16.png",
+        },
+        {
+          from: "./src/assets/images/icon-128.png",
+          to: "./assets/images/icon-128.png",
         },
         {
           from: "./manifest.json",

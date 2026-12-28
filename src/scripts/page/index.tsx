@@ -16,6 +16,7 @@ import Footer from "../../components/footer";
 import InfoPopup from '../../components/infoPopup';
 import LinkStatusBadge from "../../components/linkStatusBadge";
 import Placeholders from "../../components/placeholders";
+import TemplateBackupControls from "@/components/templateBackupControls";
 
 import {
   ExternalLink,
@@ -29,7 +30,7 @@ import {
   Star,
   Tag,
   Trash2,
-  Type
+  Type,
 } from 'lucide-react';
 // @ts-ignore
 import logo from 'src/assets/images/logo.svg'
@@ -52,7 +53,7 @@ export default function Page() {
   )
   const [isRefreshingStatuses, setIsRefreshingStatuses] = useState(false)
   const lastCheckAtRef = useRef(0)
-  const defaultContent = '🎉 Limited Time Offer! 🎉\n{product_name}\n\n{discount_percentage} OFF!\nSave an extra ${coupon_$} with clip on coupon\n#ad\n{amz_link}'
+  const defaultContent = '🎉 Limited Time Offer! 🎉\n{product_name}\n\n{if:discount_percentage}{discount_percentage}% OFF!{/if}\n{if:coupon_$}Save an extra ${coupon_$} with clip on coupon{/if}\n#ad\n{amz_link}'
   const defaultTemplate = {
     id: "default",
     name: 'Default Template',
@@ -155,10 +156,20 @@ export default function Page() {
       const templatesData: Template[] = typeof storedTemplates === 'string'
         ? JSON.parse(storedTemplates)
         : storedTemplates
+      const currentDefaultTemplateId =
+        templatesData.find((template) => template?.isDefault)?.id ?? templatesData[0]?.id
+      const previousDefaultContents = new Set([
+        '🎉 Limited Time Offer! 🎉\n{product_name}\n\n{discount_percentage} OFF!\nSave an extra ${coupon_$} with clip on coupon\n#ad\n{amz_link}',
+        '🎉 Limited Time Offer! 🎉\n{product_name}\n\n{discount_percentage}% OFF!\nSave an extra ${coupon_$} with clip on coupon\n#ad\n{amz_link}',
+      ])
       // Ensure all templates have a linkType (default to 'amazon' for backward compatibility)
       const updatedTemplates = templatesData.map(template => ({
         ...template,
-        linkType: template.linkType || 'amazon'
+        linkType: template.linkType || 'amazon',
+        content:
+          template.id === currentDefaultTemplateId && previousDefaultContents.has(template.content)
+            ? defaultContent
+            : template.content,
       }));
       setTemplates(updatedTemplates)
 
@@ -190,6 +201,16 @@ export default function Page() {
       setIsPopupOpen(true)
     }
   }
+
+  const handleImportTemplates = async (importedTemplates: Template[]) => {
+    await browserStorage.set('templates', importedTemplates);
+    setTemplates(importedTemplates);
+    setActiveTemplateId(
+      importedTemplates.find((template) => template.isDefault)?.id ??
+        importedTemplates[0].id
+    );
+    setHasChanges(false);
+  };
 
   const refreshLinkStatuses = useCallback(async (knownTrackingIds?: TrackingIdOption[]) => {
     setIsRefreshingStatuses(true)
@@ -295,15 +316,7 @@ export default function Page() {
             </div>
           </div>
 
-          {/* Backup Notice */}
-          <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5 flex items-start gap-2 max-w-md">
-            <svg className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <p className="text-xsm text-amber-800">
-              <span className="font-semibold">Backup Reminder:</span> Please save your templates to a safe location as a backup to prevent data loss.
-            </p>
-          </div>
+          <TemplateBackupControls templates={templates} onImport={handleImportTemplates} />
         </div>
 
       </header>
@@ -311,7 +324,7 @@ export default function Page() {
       <main className="flex-grow container mx-auto px-4 py-8 relative z-10">
         <div className="flex items-stretch gap-6 mb-6">
           <div className="flex-1">
-            <FacebookGroupInvitationCard />
+            {/* <FacebookGroupInvitationCard /> */}
             {/* <DealsPromotionCard /> */}
           </div>
           <div className="flex-1">

@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { Copy, HelpCircle, CheckCircle } from 'lucide-react'
 
 // @ts-ignore
-import discount_percentage from 'src/assets/images/discount_percentage.png'; // @ts-ignore
-import current_price from 'src/assets/images/current_price.png'; // @ts-ignore
-import list_price from 'src/assets/images/list_price.png'; // @ts-ignore
-import coupon_amount from 'src/assets/images/coupon_amount.png'; // @ts-ignore
-import coupon_percentage from 'src/assets/images/coupon_percentage.png';  // @ts-ignore
-import promo_code from 'src/assets/images/promo_code.png'; // @ts-ignore
-import promo_code_percentage from 'src/assets/images/promo_code_percentage.png'; // @ts-ignore
-import checkout_discount from 'src/assets/images/checkout_discount.png';
+import discount_percentage from 'src/assets/images/discount_percentage.webp'; // @ts-ignore
+import current_price from 'src/assets/images/current_price.webp'; // @ts-ignore
+import list_price from 'src/assets/images/list_price.webp'; // @ts-ignore
+import coupon_amount from 'src/assets/images/coupon_amount.webp'; // @ts-ignore
+import coupon_percentage from 'src/assets/images/coupon_percentage.webp';  // @ts-ignore
+import promo_code from 'src/assets/images/promo_code.webp'; // @ts-ignore
+import promo_code_percentage from 'src/assets/images/promo_code_percentage.webp'; // @ts-ignore
+import checkout_discount from 'src/assets/images/checkout_discount.webp';
 
 
 import { templatePlaceholders } from '@/utils/template_utils';
