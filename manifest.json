@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AffiliTap - AI Amazon Affiliate Post Generator to Create Posts Instantly",
   "description": "AI-powered Amazon affiliate marketing tool. Generate social media posts with product data, prices, and affiliate links in one click.",
-  "version": "1.37",
+  "version": "1.38",
   "permissions": [
     "storage",
     "activeTab",
