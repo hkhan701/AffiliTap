@@ -79,19 +79,34 @@ async function sha256Hash(message: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
 }
 
+const AMAZON_SHORT_LINK_CACHE_KEY = "amazonShortLinkCache"
+const AMAZON_SHORT_LINK_CACHE_LIMIT = 500
+
 /**
- * Gets a short URL for the currently active tab using the given tracking ID.
+ * Gets a short URL for the given URL using the given tracking ID.
  * @param {string} trackingId - Tracking ID to use for the short URL.
+ * @param {string} [sourceUrl] - URL to shorten. Defaults to the active tab URL.
  * @returns {Promise<string>} The short URL.
  */
-export const getShortUrl = async (trackingId: string): Promise<string> => {
+export const getShortUrl = async (trackingId: string, sourceUrl?: string): Promise<string> => {
   try {
-    const tabs = await browser.tabs.query({
-      active: true,
-      lastFocusedWindow: true,
-    })
-    const activeTab = tabs[0]
-    const longUrl = activeTab.url
+    const activeTabUrl = sourceUrl
+      ? sourceUrl
+      : (await browser.tabs.query({
+        active: true,
+        lastFocusedWindow: true,
+      }))[0]?.url || ""
+    const longUrl = removeTagFromUrl(activeTabUrl)
+    if (!longUrl || !trackingId) return ""
+
+    const cacheKey = await sha256Hash(JSON.stringify([longUrl, trackingId]))
+    try {
+      const cache = await browserStorage.get<Record<string, string>>(AMAZON_SHORT_LINK_CACHE_KEY)
+      const cachedLink = cache?.[cacheKey]
+      if (typeof cachedLink === "string" && cachedLink) return cachedLink
+    } catch (error) {
+      console.warn("Unable to read Amazon short-link cache:", error)
+    }
 
     const obj = {
       p_parameter: "SS v2",
@@ -114,8 +129,31 @@ export const getShortUrl = async (trackingId: string): Promise<string> => {
     )}&language=en_CA&ref_=as_li_ss_tl&marketplaceId=7`
 
     const res = await fetch(linkToFetch)
-    const links = await res.json()
-    return links.shortUrl
+    if (!res.ok) return ""
+
+    const links: { shortUrl?: unknown } = await res.json()
+    const shortUrl = typeof links.shortUrl === "string" ? links.shortUrl : ""
+    if (!shortUrl) return ""
+
+    try {
+      const cache = await browserStorage.get<Record<string, string>>(AMAZON_SHORT_LINK_CACHE_KEY) || {}
+      const entries = Object.entries(cache).filter(
+        ([, cachedLink]) => typeof cachedLink === "string" && cachedLink
+      )
+      const nextEntries = entries.filter(([key]) => key !== cacheKey)
+      nextEntries.push([cacheKey, shortUrl])
+      const nextCache = nextEntries
+        .slice(-AMAZON_SHORT_LINK_CACHE_LIMIT)
+        .reduce<Record<string, string>>((result, [key, cachedLink]) => {
+          result[key] = cachedLink
+          return result
+        }, {})
+      await browserStorage.set(AMAZON_SHORT_LINK_CACHE_KEY, nextCache)
+    } catch (error) {
+      console.warn("Unable to save Amazon short-link cache:", error)
+    }
+
+    return shortUrl
   } catch (error) {
     console.log("Unexpected error fetching short URL: ", error)
     return ""
@@ -426,7 +464,7 @@ export const resolveLinkByType = async (
 
   switch (linkType) {
     case 'posttap': {
-      const shortUrl = await getShortUrl(trackingId || '');
+      const shortUrl = await getShortUrl(trackingId || '', cleanUrl);
       if (!shortUrl) {
         return {
           link: cleanUrl,
@@ -467,7 +505,7 @@ export const resolveLinkByType = async (
     }
     case 'amazon':
     default: {
-      const shortUrl = await getShortUrl(trackingId || '');
+      const shortUrl = await getShortUrl(trackingId || '', cleanUrl);
       if (!shortUrl) {
         return {
           link: cleanUrl,

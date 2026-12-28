@@ -5,6 +5,13 @@ import { handleAddTemplate, getLinkByType, getTrackingIds, shortenProductName, c
 import { Template } from "@/utils/template_utils";
 import { browserStorage } from "@/utils/browserStorage";
 import { Plus, Hash, CheckCircle, Copy, AlertCircle, Sparkles, Link } from 'lucide-react';
+import {
+    INITIAL_LINK_AUTH_STATUSES,
+    LINK_SERVICES,
+    LINK_SERVICE_MAP,
+    checkAllLinkServicesAuth,
+    type LinkAuthStatus,
+} from "@/utils/linkServices";
 // @ts-ignore
 import logo from 'src/assets/images/logo.svg';
 
@@ -18,14 +25,6 @@ import "../../assets/fonts/figtree.css";
 // @ts-ignore -- CSS is loaded by the extension bundler, not TypeScript.
 import "../../globals.css";
 
-const LINK_TYPE_OPTIONS: { value: LinkType; label: string }[] = [
-    { value: 'amazon', label: 'Amazon' },
-    { value: 'posttap', label: 'PostTap' },
-    { value: 'joylink', label: 'JoyLink' },
-    { value: 'geniuslink', label: 'GeniusLink' },
-    { value: 'linktwin', label: 'LinkTwin' },
-];
-
 export default function SidePanel() {
     const [isPopupOpen, setIsPopupOpen] = useState(false);
     const [popupMessage, setPopupMessage] = useState("");
@@ -36,6 +35,9 @@ export default function SidePanel() {
     const [templates, setTemplates] = useState<Template[]>([]);
     const [selectedTemplate, setSelectedTemplate] = useState<string>("");
     const [trackingIds, setTrackingIds] = useState<{ id: string; country: string }[]>([]);
+    const [linkStatuses, setLinkStatuses] = useState<Record<LinkType, LinkAuthStatus>>(
+        INITIAL_LINK_AUTH_STATUSES
+    );
     const [shortTitleCache, setShortTitleCache] = useState<{ productName: string; title: string } | null>(null);
     const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
     const [isGeneratingPost, setIsGeneratingPost] = useState(false);
@@ -114,7 +116,9 @@ export default function SidePanel() {
         fetchProductData();
         fetchTemplates();
         getTrackingIds().then((ids) => {
-            setTrackingIds(ids.map(({ id, country }) => ({ id: String(id), country })));
+            const normalizedIds = ids.map(({ id, country }) => ({ id: String(id), country }));
+            setTrackingIds(normalizedIds);
+            checkAllLinkServicesAuth(normalizedIds.length, normalizedIds[0]).then(setLinkStatuses);
         });
 
         // Listen for product data updates from the background script
@@ -326,6 +330,7 @@ export default function SidePanel() {
     };
 
     const selectedTemplateData = templates.find(t => t.id === selectedTemplate);
+    const selectedLinkType = selectedTemplateData?.linkType || 'amazon';
     const trackingIdOptions = Array.from(
         new Set([
             ...(selectedTemplateData?.trackingId ? [selectedTemplateData.trackingId] : []),
@@ -450,14 +455,34 @@ export default function SidePanel() {
 
                                     <Dropdown
                                         ariaLabel="Link type"
-                                        value={selectedTemplateData.linkType || 'amazon'}
+                                        value={selectedLinkType}
                                         onChange={(linkType) => handleTemplateFieldChange({ linkType: linkType as LinkType })}
-                                        options={LINK_TYPE_OPTIONS}
+                                        options={LINK_SERVICES.map((service) => ({
+                                            value: service.id,
+                                            label: service.shortLabel,
+                                        }))}
                                         leadingIcon={<Link className="h-3.5 w-3.5 text-blue-700" />}
                                         triggerClassName="max-w-[132px] gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100"
                                         chevronClassName="h-3.5 w-3.5 text-blue-700"
                                         optionClassName="text-xs"
                                     />
+                                    {linkStatuses[selectedLinkType].state === 'logged_out' && (
+                                        <span
+                                            role="status"
+                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700"
+                                        >
+                                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                            <span>Sign-in required</span>
+                                            <a
+                                                href={LINK_SERVICE_MAP[selectedLinkType].loginUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="font-semibold underline underline-offset-2 hover:text-red-900"
+                                            >
+                                                Sign in
+                                            </a>
+                                        </span>
+                                    )}
                                 </div>
                             )}
                         </div>
