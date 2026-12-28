@@ -461,23 +461,25 @@ export default function SidePanel() {
                                         chevronClassName="h-3.5 w-3.5 text-blue-700"
                                         optionClassName="text-xs"
                                     />
-                                    {linkStatuses[selectedLinkType].state === 'logged_out' && (
-                                        <span
-                                            role="status"
-                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700"
+                                </div>
+                            )}
+                            {selectedTemplateData && linkStatuses[selectedLinkType].state === 'logged_out' && (
+                                <div className="basis-full">
+                                    <span
+                                        role="status"
+                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700"
+                                    >
+                                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                        <span>Sign-in required for {LINK_SERVICE_MAP[selectedLinkType].shortLabel} to work properly</span>
+                                        <a
+                                            href={LINK_SERVICE_MAP[selectedLinkType].loginUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="font-semibold underline underline-offset-2 hover:text-red-900"
                                         >
-                                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                            <span>Sign-in required</span>
-                                            <a
-                                                href={LINK_SERVICE_MAP[selectedLinkType].loginUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="font-semibold underline underline-offset-2 hover:text-red-900"
-                                            >
-                                                Sign in
-                                            </a>
-                                        </span>
-                                    )}
+                                            Sign in
+                                        </a>
+                                    </span>
                                 </div>
                             )}
                         </div>
