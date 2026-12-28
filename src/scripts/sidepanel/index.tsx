@@ -40,7 +40,6 @@ export default function SidePanel() {
     const [aiError, setAiError] = useState<string | null>(null);
     const [remainingUsage, setRemainingUsage] = useState<number | null>(null);
     const [previewText, setPreviewText] = useState<string>("");
-    const [showCommissionTooltip, setShowCommissionTooltip] = useState(false);
     const [isLoadingPreview, setIsLoadingPreview] = useState(false);
     const cachedShortTitle =
         shortTitleCache && shortTitleCache.productName === productData?.product_name
@@ -360,13 +359,13 @@ export default function SidePanel() {
                             src={logo}
                             alt="AffiliTap"
                             width={118}
-                            className="h-auto w-[118px] transition-transform duration-200 hover:scale-[1.03]"
+                            className="h-auto w-[118px] transition-transform duration-200 hover:scale-[1.01]"
                         />
                     </a>
                     <button
                         type="button"
                         onClick={handleAddTemplate}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-100 bg-white px-3.5 py-2 text-xs font-semibold text-blue-600 shadow-sm transition-colors duration-200 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3.5 py-2 text-xs font-semibold text-blue-600 shadow-sm transition-colors duration-200 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
                     >
                         <Plus className="h-4 w-4 shrink-0" />
                         <span>Create New Template</span>
@@ -406,6 +405,7 @@ export default function SidePanel() {
                         productData={productData}
                         copyImageToClipboard={copyImageToClipboard}
                         imageCopied={imageCopied}
+                        commissionText={commissionText}
                     />
 
                     {/* Tracking ID & Link Type Pills */}
@@ -459,46 +459,26 @@ export default function SidePanel() {
                         )}
                     </div>
 
-                    {/* Commission Estimate */}
-                    {commissionText && (
-                        <div className="relative flex items-center justify-between gap-2 rounded-xl border border-blue-100/70 bg-[#f2f6fc] px-3.5 py-2.5">
-                            <p className="text-xs text-gray-700">
-                                Commission:{' '}
-                                {commissionText.amount ? (
-                                    <>
-                                        <span className="font-semibold text-gray-900">{commissionText.amount} per sale</span>{' '}
-                                        <span className="text-gray-500">({commissionText.rate}, estimate)</span>
-                                    </>
-                                ) : (
-                                    <span className="font-semibold text-gray-900">{commissionText.rate} (estimate)</span>
-                                )}
-                            </p>
-                            <div
-                                className="relative shrink-0"
-                                onMouseEnter={() => setShowCommissionTooltip(true)}
-                                onMouseLeave={() => setShowCommissionTooltip(false)}
-                            >
-                                <button
-                                    type="button"
-                                    aria-label="Commission estimate details"
-                                    onFocus={() => setShowCommissionTooltip(true)}
-                                    onBlur={() => setShowCommissionTooltip(false)}
-                                    className="flex items-center text-gray-400 transition-colors hover:text-gray-600 focus:outline-none"
-                                >
-                                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <circle cx="12" cy="12" r="10" strokeWidth="1.8" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 16v-4m0-4h.01" />
-                                    </svg>
-                                </button>
-                                {showCommissionTooltip && (
-                                    <div className="absolute bottom-full right-0 z-50 mb-2 w-56 rounded-lg bg-gray-900 px-3 py-2 text-[11px] leading-snug text-white shadow-lg">
-                                        Estimated from Amazon category data. Accuracy not guaranteed.
-                                        <div className="absolute right-2 top-full -mt-1 h-2 w-2 rotate-45 bg-gray-900" />
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                    {/* Primary Copy Post Button */}
+                    <button
+                        type="button"
+                        onClick={() => copyToClipboard(previewText)}
+                        disabled={!previewText || isLoadingPreview}
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50 ${copied ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
+                            }`}
+                    >
+                        {copied ? (
+                            <>
+                                <CheckCircle className="h-4 w-4" />
+                                <span>Copied!</span>
+                            </>
+                        ) : (
+                            <>
+                                <Copy className="h-4 w-4" />
+                                <span>Copy post</span>
+                            </>
+                        )}
+                    </button>
 
                     {/* AI Actions */}
                     <div className="space-y-2.5">
@@ -548,26 +528,6 @@ export default function SidePanel() {
                         )}
                     </div>
 
-                    {/* Primary Copy Post Button */}
-                    <button
-                        type="button"
-                        onClick={() => copyToClipboard(previewText)}
-                        disabled={!previewText || isLoadingPreview}
-                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50 ${copied ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
-                            }`}
-                    >
-                        {copied ? (
-                            <>
-                                <CheckCircle className="h-4 w-4" />
-                                <span>Copied!</span>
-                            </>
-                        ) : (
-                            <>
-                                <Copy className="h-4 w-4" />
-                                <span>Copy post</span>
-                            </>
-                        )}
-                    </button>
                 </main>
 
                 {/* Having trouble card */}
