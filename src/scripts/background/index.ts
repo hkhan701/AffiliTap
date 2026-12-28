@@ -2,26 +2,14 @@
 import { browser } from "webextension-polyfill-ts"
 import { getTrackingIds } from "@/utils/utils"
 import { browserStorage } from "@/utils/browserStorage"
+import { createDefaultTemplates } from "@/utils/template_utils"
 
 browser.runtime.onInstalled.addListener((): void => {
   console.log("AffiliTap is installed!")
-  // Add default template data
-  const defaultContent =
-    "🎉 Limited Time Offer! 🎉\n{product_name}\n\n{if:discount_percentage}{discount_percentage}% OFF!{/if}\n{if:coupon_$}Save an extra ${coupon_$} with clip on coupon{/if}\n#ad\n{amz_link}"
   getTrackingIds().then((trackingIds) => {
-    const defaultTemplate = {
-      id: "default",
-      name: "Default Template",
-      content: defaultContent,
-      titleWordLimit: 10,
-      trackingId: trackingIds[0]?.id || "",
-      isDefault: true,
-    }
-    // get current templates
     browserStorage.get("templates").then((templates) => {
-      // store template as array
       if (!templates) {
-        browserStorage.set("templates", [defaultTemplate])
+        browserStorage.set("templates", createDefaultTemplates(trackingIds[0]?.id || ""))
       }
     })
   })

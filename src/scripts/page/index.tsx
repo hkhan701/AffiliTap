@@ -37,7 +37,7 @@ import logo from 'src/assets/images/logo.svg'
 // @ts-ignore -- CSS is bundled at runtime and has no TypeScript module declaration.
 import "../../globals.css"
 import LinkTypeNotice from "./linktype-notice";
-import { Template } from "@/utils/template_utils";
+import { createDefaultTemplates, DEFAULT_TEMPLATE_CONTENT, Template } from "@/utils/template_utils";
 import PromptEditor from "./prompt-editor";
 import FacebookGroupInvitationCard from "@/components/facebookGroupInvitationCard";
 
@@ -53,18 +53,10 @@ export default function Page() {
   )
   const [isRefreshingStatuses, setIsRefreshingStatuses] = useState(false)
   const lastCheckAtRef = useRef(0)
-  const defaultContent = '🎉 Limited Time Offer! 🎉\n{product_name}\n\n{if:discount_percentage}{discount_percentage}% OFF!{/if}\n{if:coupon_$}Save an extra ${coupon_$} with clip on coupon{/if}\n#ad\n{amz_link}'
-  const defaultTemplate = {
-    id: "default",
-    name: 'Default Template',
-    content: defaultContent,
-    titleWordLimit: 10,
-    trackingId: trackingIds[0]?.id || '',
-    isDefault: true,
-    linkType: 'amazon',
-  }
+  const defaultTemplates = createDefaultTemplates(trackingIds[0]?.id || '')
+  const defaultTemplate = defaultTemplates[0]
 
-  const [templates, setTemplates] = useState([defaultTemplate] as Template[])
+  const [templates, setTemplates] = useState(defaultTemplates)
   const [activeTemplateId, setActiveTemplateId] = useState(defaultTemplate.id)
   const [newTemplateName, setNewTemplateName] = useState('')
   const [hasChanges, setHasChanges] = useState(false)
@@ -168,7 +160,7 @@ export default function Page() {
         linkType: template.linkType || 'amazon',
         content:
           template.id === currentDefaultTemplateId && previousDefaultContents.has(template.content)
-            ? defaultContent
+            ? DEFAULT_TEMPLATE_CONTENT
             : template.content,
       }));
       setTemplates(updatedTemplates)
@@ -207,7 +199,7 @@ export default function Page() {
     setTemplates(importedTemplates);
     setActiveTemplateId(
       importedTemplates.find((template) => template.isDefault)?.id ??
-        importedTemplates[0].id
+      importedTemplates[0].id
     );
     setHasChanges(false);
   };
@@ -475,7 +467,7 @@ export default function Page() {
                     <textarea
                       value={activeTemplate.content}
                       onChange={(e) => updateActiveTemplate({ content: e.target.value })}
-                      placeholder={defaultContent}
+                      placeholder={DEFAULT_TEMPLATE_CONTENT}
                       className="w-full min-h-64 p-4 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm disabled:bg-gray-50 transition-all resize-none"
                     />
                   </div>

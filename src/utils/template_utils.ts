@@ -1,4 +1,5 @@
-import { LinkType } from '@/utils/utils';
+import type { LinkType } from '@/utils/utils';
+
 export interface Template {
     id: string;
     name: string;
@@ -8,6 +9,48 @@ export interface Template {
     isDefault: boolean;
     linkType: LinkType;
 }
+
+export const DEFAULT_TEMPLATE_CONTENT =
+    "🎉 Limited Time Offer! 🎉\n{product_name}\n\n{if:discount_percentage}{discount_percentage}% OFF!{/if}\n{if:coupon_$}Save an extra ${coupon_$} with clip on coupon{/if}\n#ad\n{amz_link}";
+
+export const createDefaultTemplates = (trackingId = ''): Template[] => [
+    {
+        id: 'default',
+        name: 'Default Template',
+        content: DEFAULT_TEMPLATE_CONTENT,
+        titleWordLimit: 10,
+        trackingId,
+        isDefault: true,
+        linkType: 'amazon',
+    },
+    {
+        id: 'starter-price-drop',
+        name: 'Price Drop',
+        content: '📉 Price drop\n{product_name}\nWas {list_price}. Now {current_price}.\n{if:discount_percentage}Save {discount_percentage}%{/if}\n#ad\n{amz_link}',
+        titleWordLimit: 10,
+        trackingId,
+        isDefault: false,
+        linkType: 'amazon',
+    },
+    {
+        id: 'starter-coupon',
+        name: 'Coupon Deal',
+        content: '🏷️ {product_name}\n{if:dynamic_coupon}Clip the {dynamic_coupon} coupon{/if}\n{if:promo_code}Use code {promo_code}{/if}\n{if:final_price}Final price: {final_price}{/if}\n#ad\n{amz_link}',
+        titleWordLimit: 10,
+        trackingId,
+        isDefault: false,
+        linkType: 'amazon',
+    },
+    {
+        id: 'starter-quick-share',
+        name: 'Quick Share',
+        content: '{product_name}\n{if:final_price}Now {final_price}{/if}\n{if:discount_percentage}{discount_percentage}% off{/if}\n#ad\n{amz_link}',
+        titleWordLimit: 10,
+        trackingId,
+        isDefault: false,
+        linkType: 'amazon',
+    },
+];
 
 export interface PlaceholderDefinition {
     key: string;
