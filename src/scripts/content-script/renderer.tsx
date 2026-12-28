@@ -139,7 +139,7 @@ function App() {
 
   function getDynamicCoupon(coupon_amount: number, coupon_percent: number): string | null {
     if (coupon_amount > 0) {
-      return `$${coupon_amount}`;
+      return `$${coupon_amount.toFixed(2)}`;
     } else if (coupon_percent > 0) {
       return `${coupon_percent}%`;
     } else {
@@ -151,7 +151,7 @@ function App() {
     if (checkout_discount) {
       return `${checkout_discount}% off`;
     } else if (checkout_discount_amount) {
-      return `$${checkout_discount_amount} off`;
+      return `$${checkout_discount_amount.toFixed(2)} off`;
     } else {
       return null;
     }
@@ -292,14 +292,18 @@ function App() {
     if (priceElement) {
       // Extract the price from the innerHTML, removing any currency symbol at the start
       const priceString = priceElement.innerHTML.replace(/[^0-9.]/g, '');
-      current_price = parseFloat(parseFloat(priceString).toFixed(2));
+      const parsedPrice = parseFloat(priceString);
+      current_price = Number.isFinite(parsedPrice) ? parsedPrice.toFixed(2) : null;
     } else {
       current_price = data.price_ca_whole && data.price_ca_fraction
         ? (parseFloat(data.price_ca_whole.replace(/[^0-9.]/g, '')) + parseFloat(data.price_ca_fraction.replace(/[^0-9]/g, '')) / 100).toFixed(2)
         : null;
     }
 
-    const list_price = data.list_price ? data.list_price.replace(/[^0-9.]/g, '') : null;
+    const listPriceValue = data.list_price
+      ? parseFloat(data.list_price.replace(/[^0-9.]/g, ''))
+      : Number.NaN;
+    const list_price = Number.isFinite(listPriceValue) ? listPriceValue.toFixed(2) : null;
     const percent_off_list_price = calculatePercentOffListPrice(list_price || '', current_price || '');
     const coupon_amount = calculateCouponAmount(data.clip_coupon, current_price ? parseFloat(current_price.toString()) : null);
     const coupon_percent = data.clip_coupon ? parseFloat(data.clip_coupon.match(/([0-9.]+)%/)?.[1] || '0') : 0;
@@ -320,7 +324,10 @@ function App() {
       ? (data.promo_code_percent_off.match(/(\d+)%/) ? data.promo_code_percent_off.match(/(\d+)%/)[1] : null)
       : null;
     const checkout_discount_percent = data.checkout_discount ? data.checkout_discount.match(/(\d+)%/)?.[1] : null;
-    const checkout_discount_amount = data.checkout_discount ? data.checkout_discount.match(/\$([0-9.]+)/)?.[1] : null;
+    const checkoutDiscountAmountMatch = data.checkout_discount?.match(/\$([0-9.]+)/);
+    const checkout_discount_amount = checkoutDiscountAmountMatch
+      ? parseFloat(checkoutDiscountAmountMatch[1]).toFixed(2)
+      : null;
     const rating = data.rating ? parseFloat(data.rating.split(' ')[0]) : null;
     const imageElement = document.querySelector(selectors.image_url[0]);
     const image_url = imageElement ? imageElement.getAttribute("src") : null;
@@ -344,7 +351,7 @@ function App() {
       current_price: current_price,
       list_price: list_price,
       percent_off_list_price: percent_off_list_price,
-      coupon_amount: coupon_amount,
+      coupon_amount: coupon_amount > 0 ? coupon_amount.toFixed(2) : 0,
       coupon_percent: coupon_percent,
       dynamic_coupon: getDynamicCoupon(coupon_amount, coupon_percent),
       promo_code: promo_code,

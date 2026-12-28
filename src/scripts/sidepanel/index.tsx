@@ -129,6 +129,8 @@ export default function SidePanel() {
     }, []);
 
     const copyToClipboard = async (text: string) => {
+        if (!productData || !text.trim()) return;
+
         navigator.clipboard.writeText(text);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
@@ -193,7 +195,7 @@ export default function SidePanel() {
     }
 
     const generatePreviewText = async (templateContent: string, overrideTitle?: string): Promise<string> => {
-        if (!productData) return "No product data available. Please ensure you're on a valid product page.";
+        if (!productData) return "";
 
         const currentTemplate = templates.find(t => t.id === selectedTemplate);
         const tabs = await browser.tabs.query({ active: true, currentWindow: true });
@@ -496,7 +498,7 @@ export default function SidePanel() {
                             <button
                                 type="button"
                                 onClick={() => copyToClipboard(previewText)}
-                                disabled={!previewText || isLoadingPreview}
+                                disabled={!productData || !previewText || isLoadingPreview}
                                 className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${copied ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-blue-700 hover:bg-blue-800'
                                     }`}
                             >
