@@ -421,7 +421,7 @@ export default function SidePanel() {
 
                     <section className="rounded-2xl border border-slate-200 bg-white">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-2.5">
-                            <h2 className="shrink-0 text-sm font-semibold text-slate-900">Post preview</h2>
+                            <h2 className="shrink-0 text-sm font-semibold text-slate-900">Preview</h2>
                             {selectedTemplateData && (
                                 <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                                     {trackingIdOptions.length > 0 && (
