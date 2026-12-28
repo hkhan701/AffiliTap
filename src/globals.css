@@ -1,3 +1,7 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.sidepanel-font {
+  font-family: "Figtree", system-ui, sans-serif;
+}

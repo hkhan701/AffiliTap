@@ -14,6 +14,8 @@ import ProductImageCard from "@/components/productImageCard";
 import Dropdown from "@/components/dropdown";
 
 // @ts-ignore -- CSS is loaded by the extension bundler, not TypeScript.
+import "../../assets/fonts/figtree.css";
+// @ts-ignore -- CSS is loaded by the extension bundler, not TypeScript.
 import "../../globals.css";
 
 const LINK_TYPE_OPTIONS: { value: LinkType; label: string }[] = [
@@ -348,12 +350,17 @@ export default function SidePanel() {
             unavailable: false,
         };
     })();
+    const previewEmptyMessage = !productData
+        ? "Open an Amazon product page to load product details."
+        : templates.length === 0
+            ? "Create a template to preview a post for this product."
+            : "No text matches this template for the current product.";
 
     return (
-        <div className="min-h-screen bg-[#e4ecfb] p-3 text-gray-900">
-            <div className="mx-auto max-w-md space-y-3">
+        <div className="sidepanel-font min-h-screen bg-[#f4f7fb] p-3 text-slate-900">
+            <div className="mx-auto max-w-md space-y-4">
                 {/* Header */}
-                <header className="flex items-center justify-between gap-3 pt-0.5">
+                <header className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
                     <a
                         href="https://affilitap.vercel.app"
                         target="_blank"
@@ -363,49 +370,48 @@ export default function SidePanel() {
                         <img
                             src={logo}
                             alt="AffiliTap"
-                            width={118}
-                            className="h-auto w-[118px] transition-transform duration-200 hover:scale-[1.01]"
+                            width={108}
+                            className="h-auto w-[108px]"
                         />
                     </a>
                     <button
                         type="button"
                         onClick={handleAddTemplate}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3.5 py-2 text-xs font-semibold text-blue-600 shadow-sm transition-colors duration-200 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 transition-colors hover:border-blue-300 hover:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30"
                     >
                         <Plus className="h-4 w-4 shrink-0" />
-                        <span>Create New Template</span>
+                        <span>New template</span>
                     </button>
                 </header>
 
-                {/* Template Selector */}
-                <div>
-                    <Dropdown
-                        fullWidth
-                        ariaLabel="Choose template"
-                        value={selectedTemplate}
-                        placeholder="No templates available"
-                        onChange={handleTemplateChange}
-                        options={templates.map((template) => ({
-                            value: template.id,
-                            label: `${template.name}${template.isDefault ? ' (Default)' : ''}`,
-                        }))}
-                        triggerClassName={`rounded-2xl border bg-white py-3 pl-4 pr-3.5 text-sm font-semibold text-gray-900 shadow-sm hover:border-blue-200 ${templates.length > 0 ? 'border-blue-100/90' : 'border-blue-100/70'
-                            }`}
-                        chevronClassName="ml-2 h-4 w-4 text-gray-600"
-                        optionClassName="text-sm py-2.5 px-3"
-                    />
-
-                    {templates.length === 0 && (
-                        <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
-                            <AlertCircle className="h-4 w-4 shrink-0" />
-                            <span>No templates yet. Create one to get started.</span>
+                <main className="space-y-4">
+                    <section className="space-y-2">
+                        <div className="space-y-1">
+                            <p className="text-xs font-medium text-slate-600">Select Template</p>
+                            <Dropdown
+                                fullWidth
+                                ariaLabel="Choose template"
+                                value={selectedTemplate}
+                                placeholder="No templates available"
+                                onChange={handleTemplateChange}
+                                options={templates.map((template) => ({
+                                    value: template.id,
+                                    label: `${template.name}${template.isDefault ? ' (Default)' : ''}`,
+                                }))}
+                                triggerClassName="min-h-11 rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-3 text-sm font-semibold text-slate-900 hover:border-blue-300"
+                                chevronClassName="ml-2 h-4 w-4 text-slate-500"
+                                optionClassName="text-sm py-2.5 px-3"
+                            />
                         </div>
-                    )}
-                </div>
 
-                {/* Main Card */}
-                <main className="w-full space-y-3.5 rounded-2xl border border-blue-100/80 bg-white p-3.5 shadow-sm">
-                    {/* Product Image & Copy Image */}
+                        {templates.length === 0 && (
+                            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800">
+                                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                                <span>No templates yet. Create one to get started.</span>
+                            </div>
+                        )}
+                    </section>
+
                     <ProductImageCard
                         productData={productData}
                         copyImageToClipboard={copyImageToClipboard}
@@ -413,126 +419,128 @@ export default function SidePanel() {
                         commissionText={commissionText}
                     />
 
-                    {/* Tracking ID & Link Type Pills */}
-                    {selectedTemplateData && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            {trackingIdOptions.length > 0 && (
-                                trackingIdOptions.length > 1 ? (
+                    <section className="rounded-2xl border border-slate-200 bg-white">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-2.5">
+                            <h2 className="shrink-0 text-sm font-semibold text-slate-900">Post preview</h2>
+                            {selectedTemplateData && (
+                                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                                    {trackingIdOptions.length > 0 && (
+                                        trackingIdOptions.length > 1 ? (
+                                            <Dropdown
+                                                ariaLabel="Tracking ID"
+                                                value={selectedTemplateData.trackingId}
+                                                placeholder="Select ID"
+                                                onChange={(id) => handleTemplateFieldChange({ trackingId: id })}
+                                                options={trackingIdOptions.map((id) => ({ value: id, label: id }))}
+                                                leadingIcon={<Hash className="h-3.5 w-3.5 text-slate-500" />}
+                                                triggerClassName="max-w-[150px] gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                                                chevronClassName="h-3.5 w-3.5 text-slate-500"
+                                                optionClassName="text-xs"
+                                            />
+                                        ) : (
+                                            <span
+                                                title={trackingIdOptions[0]}
+                                                className="inline-flex max-w-[150px] items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                                            >
+                                                <Hash className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                                                <span className="truncate">{trackingIdOptions[0]}</span>
+                                            </span>
+                                        )
+                                    )}
+
                                     <Dropdown
-                                        ariaLabel="Tracking ID"
-                                        value={selectedTemplateData.trackingId}
-                                        placeholder="Select ID"
-                                        onChange={(id) => handleTemplateFieldChange({ trackingId: id })}
-                                        options={trackingIdOptions.map((id) => ({ value: id, label: id }))}
-                                        leadingIcon={<Hash className="h-3.5 w-3.5 text-gray-500" />}
-                                        triggerClassName="gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200/80"
-                                        chevronClassName="h-3.5 w-3.5 text-gray-500"
+                                        ariaLabel="Link type"
+                                        value={selectedTemplateData.linkType || 'amazon'}
+                                        onChange={(linkType) => handleTemplateFieldChange({ linkType: linkType as LinkType })}
+                                        options={LINK_TYPE_OPTIONS}
+                                        leadingIcon={<Link className="h-3.5 w-3.5 text-blue-700" />}
+                                        triggerClassName="max-w-[132px] gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+                                        chevronClassName="h-3.5 w-3.5 text-blue-700"
                                         optionClassName="text-xs"
                                     />
+                                </div>
+                            )}
+                        </div>
+                        <div className="min-h-[96px] bg-[#f8fafc] px-4 py-3.5">
+                            {isLoadingPreview ? (
+                                <div className="flex min-h-20 flex-col items-center justify-center gap-2">
+                                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-blue-200 border-t-blue-700" />
+                                    <span className="text-xs text-slate-500">Loading preview...</span>
+                                </div>
+                            ) : (
+                                <p className={`whitespace-pre-wrap break-words text-[13px] leading-relaxed ${previewText ? 'text-slate-800' : 'text-slate-500'}`}>
+                                    {previewText || previewEmptyMessage}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="space-y-3 border-t border-slate-100 p-3">
+                            <button
+                                type="button"
+                                onClick={() => copyToClipboard(previewText)}
+                                disabled={!previewText || isLoadingPreview}
+                                className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${copied ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-blue-700 hover:bg-blue-800'
+                                    }`}
+                            >
+                                {copied ? (
+                                    <>
+                                        <CheckCircle className="h-4 w-4" />
+                                        <span>Copied!</span>
+                                    </>
                                 ) : (
-                                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1.5 text-xs font-medium text-gray-700">
-                                        <Hash className="h-3.5 w-3.5 text-gray-500" />
-                                        <span>{trackingIdOptions[0]}</span>
-                                    </span>
-                                )
+                                    <>
+                                        <Copy className="h-4 w-4" />
+                                        <span>Copy post</span>
+                                    </>
+                                )}
+                            </button>
+
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={handleAiReplaceTitle}
+                                    disabled={isGeneratingTitle || !productData}
+                                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-2.5 py-2 text-xs font-semibold text-purple-700 transition-colors hover:border-purple-300 hover:bg-purple-100/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400/30 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-700" />
+                                    <span>{isGeneratingTitle ? "Shortening..." : "Shorten name"}</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={handleAiReplacePost}
+                                    disabled={isGeneratingPost || !productData}
+                                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-2.5 py-2 text-xs font-semibold text-purple-700 transition-colors hover:border-purple-300 hover:bg-purple-100/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400/30 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-700" />
+                                    <span>{isGeneratingPost ? "Writing..." : "Write AI post"}</span>
+                                </button>
+                            </div>
+
+                            {aiError && (
+                                <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800">
+                                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                                    <p className="whitespace-pre-line leading-relaxed">{aiError}</p>
+                                </div>
                             )}
 
-                            <Dropdown
-                                ariaLabel="Link type"
-                                value={selectedTemplateData.linkType || 'amazon'}
-                                onChange={(linkType) => handleTemplateFieldChange({ linkType: linkType as LinkType })}
-                                options={LINK_TYPE_OPTIONS}
-                                leadingIcon={<Link className="h-3.5 w-3.5 text-blue-600" />}
-                                triggerClassName="gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100/80"
-                                chevronClassName="h-3.5 w-3.5 text-blue-600"
-                                optionClassName="text-xs"
-                            />
-                        </div>
-                    )}
-
-                    {/* Post Preview */}
-                    <div className="border-y-2 border-dashed border-blue-300/80 py-3.5">
-                        {isLoadingPreview ? (
-                            <div className="flex flex-col items-center justify-center gap-2.5 py-6">
-                                <div className="h-6 w-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
-                                <span className="text-xs text-gray-500">Loading preview...</span>
-                            </div>
-                        ) : (
-                            <p className="whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-gray-800">
-                                {previewText || "No product data available. Open an Amazon product page to preview a post."}
-                            </p>
-                        )}
-                    </div>
-
-                    {/* Primary Copy Post Button */}
-                    <button
-                        type="button"
-                        onClick={() => copyToClipboard(previewText)}
-                        disabled={!previewText || isLoadingPreview}
-                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-50 ${copied ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
-                            }`}
-                    >
-                        {copied ? (
-                            <>
-                                <CheckCircle className="h-4 w-4" />
-                                <span>Copied!</span>
-                            </>
-                        ) : (
-                            <>
-                                <Copy className="h-4 w-4" />
-                                <span>Copy post</span>
-                            </>
-                        )}
-                    </button>
-
-                    {/* AI Actions */}
-                    <div className="space-y-2.5">
-                        <div className="grid grid-cols-2 gap-2.5">
-                            <button
-                                type="button"
-                                onClick={handleAiReplaceTitle}
-                                disabled={isGeneratingTitle || !productData}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs font-semibold text-purple-700 transition-colors duration-200 hover:bg-purple-100/80 focus:outline-none focus:ring-2 focus:ring-purple-400/30 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                                <span>{isGeneratingTitle ? "Shortening..." : "Shorten name"}</span>
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={handleAiReplacePost}
-                                disabled={isGeneratingPost || !productData}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2.5 text-xs font-semibold text-purple-700 transition-colors duration-200 hover:bg-purple-100/80 focus:outline-none focus:ring-2 focus:ring-purple-400/30 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                                <span>{isGeneratingPost ? "Writing..." : "Write AI post"}</span>
-                            </button>
-                        </div>
-
-                        {aiError && (
-                            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800">
-                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-                                <p className="whitespace-pre-line leading-relaxed">{aiError}</p>
-                            </div>
-                        )}
-
-                        {remainingUsage !== null && (
-                            <div className="rounded-xl border border-gray-100 bg-gray-50 px-3 py-2">
-                                <div className="mb-1 flex items-center justify-between text-[11px]">
-                                    <span className="font-medium text-gray-600">Daily AI usage</span>
-                                    <span className="text-gray-500">{remainingUsage}/100 left</span>
+                            {remainingUsage !== null && (
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                                    <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                                        <span className="font-medium text-slate-700">Daily AI usage</span>
+                                        <span className="text-slate-500">{remainingUsage}/100 left</span>
+                                    </div>
+                                    <div className="h-1.5 w-full rounded-full bg-slate-200">
+                                        <div
+                                            className={`h-1.5 rounded-full transition-all duration-500 ${remainingUsage > 50 ? 'bg-emerald-600' : remainingUsage > 20 ? 'bg-amber-500' : 'bg-red-600'
+                                                }`}
+                                            style={{ width: `${Math.min(100, Math.max(0, (remainingUsage / 100) * 100))}%` }}
+                                        />
+                                    </div>
                                 </div>
-                                <div className="h-1.5 w-full rounded-full bg-gray-200">
-                                    <div
-                                        className={`h-1.5 rounded-full transition-all duration-500 ${remainingUsage > 50 ? 'bg-emerald-500' : remainingUsage > 20 ? 'bg-amber-500' : 'bg-red-500'
-                                            }`}
-                                        style={{ width: `${Math.min(100, Math.max(0, (remainingUsage / 100) * 100))}%` }}
-                                    />
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
+                            )}
+                        </div>
+                    </section>
                 </main>
 
                 {/* Having trouble card */}

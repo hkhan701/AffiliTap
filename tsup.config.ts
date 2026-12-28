@@ -58,6 +58,10 @@ export default defineConfig({
           to: "./assets/images/icon-128.png",
         },
         {
+          from: "./src/assets/fonts/OFL.txt",
+          to: "./assets/fonts/OFL.txt",
+        },
+        {
           from: "./manifest.json",
           to: "./manifest.json",
         },
