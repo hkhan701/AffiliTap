@@ -19,6 +19,9 @@ import InfoPopup from '@/components/infoPopup';
 import HelpCard from "@/components/helpCard";
 import ProductImageCard from "@/components/productImageCard";
 import Dropdown from "@/components/dropdown";
+import HelpfulRating, {
+    type HelpfulRatingSubmission,
+} from "@/components/kokonutui/helpful-rating";
 
 // @ts-ignore -- CSS is loaded by the extension bundler, not TypeScript.
 import "../../assets/fonts/figtree.css";
@@ -45,6 +48,7 @@ export default function SidePanel() {
     const [remainingUsage, setRemainingUsage] = useState<number | null>(null);
     const [previewText, setPreviewText] = useState<string>("");
     const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+    const [feedbackSubmitted, setFeedbackSubmitted] = useState<boolean | null>(null);
     const cachedShortTitle =
         shortTitleCache && shortTitleCache.productName === productData?.product_name
             ? shortTitleCache.title
@@ -129,6 +133,10 @@ export default function SidePanel() {
         browser.storage.onChanged.addListener(handleStorageChanged);
         fetchProductData();
         fetchTemplates();
+        browserStorage.get<boolean>("helpfulRatingSubmitted").then(
+            (submitted) => setFeedbackSubmitted(submitted === true),
+            () => setFeedbackSubmitted(false)
+        );
         getTrackingIds().then((ids) => {
             const normalizedIds = ids.map(({ id, country }) => ({ id: String(id), country }));
             setTrackingIds(normalizedIds);
@@ -338,6 +346,50 @@ export default function SidePanel() {
         } finally {
             setIsGeneratingPost(false);
         }
+    };
+
+    const submitHelpfulRating = async ({ rating, reasons, note }: HelpfulRatingSubmission) => {
+        const formData = new FormData();
+        formData.append("access_key", "a5a0f298-387a-46b1-ab8d-5614395cb6b8");
+        formData.append("subject", `AffiliTap feedback (${rating}/5)`);
+        formData.append("from_name", "AffiliTap Helpful Rating");
+        formData.append("rating", `${rating}/5`);
+        formData.append("reasons", reasons.length > 0 ? reasons.join(", ") : "None selected");
+        formData.append("message", note.trim() || "No additional comment");
+        formData.append("device", navigator.userAgent);
+        formData.append("platform", navigator.platform);
+        formData.append("language", navigator.language);
+
+        const templateDetails = templates.map((template) => ({
+            name: template.name,
+            linkType: template.linkType || "amazon",
+            content: template.content,
+        }));
+        const activeTemplate = templates.find((template) => template.id === selectedTemplate);
+        formData.append(
+            "active_template",
+            activeTemplate ? `${activeTemplate.name} (${activeTemplate.linkType || "amazon"})` : "None selected"
+        );
+        formData.append("templates", JSON.stringify(templateDetails));
+
+        const response = await fetch("https://api.web3forms.com/submit", {
+            method: "POST",
+            body: formData,
+        });
+
+        let result: { success?: boolean; message?: string };
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error("Feedback service returned an invalid response. Please try again.");
+        }
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Feedback could not be sent. Please try again.");
+        }
+
+        await browserStorage.set("helpfulRatingSubmitted", true);
+        setFeedbackSubmitted(true);
     };
 
     const selectedTemplateData = templates.find(t => t.id === selectedTemplate);
@@ -583,6 +635,13 @@ export default function SidePanel() {
 
                 {/* Having trouble card */}
                 <HelpCard />
+                {feedbackSubmitted !== null && (
+                    <HelpfulRating
+                        question="How helpful is AffiliTap?"
+                        submitted={feedbackSubmitted}
+                        onSubmit={submitHelpfulRating}
+                    />
+                )}
             </div>
 
             {/* Error/Success Popup */}

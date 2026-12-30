@@ -17,7 +17,8 @@
     "https://joylink.io/*",
     "https://creators.posttap.com/*",
     "https://my.geniuslink.com/*",
-    "https://linktw.in/*"
+    "https://linktw.in/*",
+    "https://api.web3forms.com/*"
   ],
   "icons": {
     "16": "assets/images/icon-16.png",
