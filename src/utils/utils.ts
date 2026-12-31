@@ -82,8 +82,27 @@ async function sha256Hash(message: string): Promise<string> {
 const AMAZON_SHORT_LINK_CACHE_KEY = "amazonShortLinkCache"
 const AMAZON_SHORT_LINK_CACHE_LIMIT = 500
 
+/** SiteStripe marketplace ids used by Amazon Associates. */
+const AMAZON_MARKETPLACES = [
+  { suffix: "amazon.com", origin: "https://www.amazon.com", marketplaceId: "1" },
+  { suffix: "amazon.ca", origin: "https://www.amazon.ca", marketplaceId: "7" },
+  { suffix: "amazon.co.uk", origin: "https://www.amazon.co.uk", marketplaceId: "3" },
+] as const
+
+const getAmazonMarketplace = (url: string) => {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase()
+    return AMAZON_MARKETPLACES.find(
+      ({ suffix }) => hostname === suffix || hostname.endsWith(`.${suffix}`)
+    ) ?? null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Gets a short URL for the given URL using the given tracking ID.
+ * The short link is created on the same Amazon marketplace as the product URL.
  * @param {string} trackingId - Tracking ID to use for the short URL.
  * @param {string} [sourceUrl] - URL to shorten. Defaults to the active tab URL.
  * @returns {Promise<string>} The short URL.
@@ -97,9 +116,12 @@ export const getShortUrl = async (trackingId: string, sourceUrl?: string): Promi
         lastFocusedWindow: true,
       }))[0]?.url || ""
     const longUrl = removeTagFromUrl(activeTabUrl)
-    if (!longUrl || !trackingId) return ""
+    const marketplace = getAmazonMarketplace(longUrl)
+    if (!longUrl || !trackingId || !marketplace) return ""
 
-    const cacheKey = await sha256Hash(JSON.stringify([longUrl, trackingId]))
+    const cacheKey = await sha256Hash(
+      JSON.stringify([longUrl, trackingId, marketplace.marketplaceId, "sl2"])
+    )
     try {
       const cache = await browserStorage.get<Record<string, string>>(AMAZON_SHORT_LINK_CACHE_KEY)
       const cachedLink = cache?.[cacheKey]
@@ -115,20 +137,34 @@ export const getShortUrl = async (trackingId: string, sourceUrl?: string): Promi
       adUnitType: "TEXT",
       adUnitDescription: "Product links Text only link",
       destinationType: "ASIN",
-      marketplaceId: "1",
+      marketplaceId: marketplace.marketplaceId,
       store: trackingId,
       tag: trackingId,
       adUnitSubType: "ShortLinks",
-      linkCode: "sl1",
+      linkCode: "sl2",
       createTime: new Date().getTime(),
     }
 
     const linkId = await sha256Hash(JSON.stringify(obj))
-    const linkToFetch = `https://www.amazon.ca/associates/sitestripe/getShortUrl?longUrl=${encodeURIComponent(
-      `${longUrl}&linkCode=sl1&tag=${trackingId}&linkId=${linkId}`,
-    )}&language=en_CA&ref_=as_li_ss_tl&marketplaceId=7`
+    const destination = new URL(longUrl)
+    destination.searchParams.set("linkCode", "sl2")
+    destination.searchParams.set("tag", trackingId)
+    destination.searchParams.set("linkId", linkId)
+    destination.searchParams.set("ref_", "as_li_ss_tl")
 
-    const res = await fetch(linkToFetch)
+    const endpoint = new URL("/associates/sitestripe/getShortUrl", marketplace.origin)
+    endpoint.searchParams.set("longUrl", destination.toString())
+    endpoint.searchParams.set("marketplaceId", marketplace.marketplaceId)
+    endpoint.searchParams.set("storeId", trackingId)
+
+    const res = await fetch(endpoint.toString(), {
+      method: "GET",
+      credentials: "include",
+      headers: {
+        Accept: "application/json, text/javascript, */*; q=0.01",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    })
     if (!res.ok) return ""
 
     const links: { shortUrl?: unknown } = await res.json()
