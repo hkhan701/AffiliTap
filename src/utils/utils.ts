@@ -120,7 +120,7 @@ export const getShortUrl = async (trackingId: string, sourceUrl?: string): Promi
     if (!longUrl || !trackingId || !marketplace) return ""
 
     const cacheKey = await sha256Hash(
-      JSON.stringify([longUrl, trackingId, marketplace.marketplaceId, "sl2"])
+      JSON.stringify([longUrl, trackingId, marketplace.marketplaceId, "sl2-ga"])
     )
     try {
       const cache = await browserStorage.get<Record<string, string>>(AMAZON_SHORT_LINK_CACHE_KEY)
@@ -150,6 +150,7 @@ export const getShortUrl = async (trackingId: string, sourceUrl?: string): Promi
     destination.searchParams.set("linkCode", "sl2")
     destination.searchParams.set("tag", trackingId)
     destination.searchParams.set("linkId", linkId)
+    destination.searchParams.set("gaOptInStatus", "true")
     destination.searchParams.set("ref_", "as_li_ss_tl")
 
     const endpoint = new URL("/associates/sitestripe/getShortUrl", marketplace.origin)
